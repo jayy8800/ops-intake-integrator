@@ -41,7 +41,7 @@ function extractCompanyName(rawText: string): string | null {
   if (labeled) return labeled[1].trim().slice(0, 120);
 
   const entity = rawText.match(
-    /\b([A-Z][A-Za-z0-9&'\-]+(?:\s+[A-Z][A-Za-z0-9&'\-]+){0,4}\s+(?:Inc\.?|Ltd\.?|LLC|Corp\.?|Group|Partners|Architects|Consulting|Clinic|Realty|Solutions|Services|Mechanical|Logistics))\b/
+    /\b([A-Z][A-Za-z0-9&'\-]+(?:\s+[A-Z][A-Za-z0-9&'\-]+){0,4}\s+(?:Inc\.?|Ltd\.?|LLC|Corp\.?|Group|Partners|Architects|Consulting|Clinic|Realty|Solutions|Services|Mechanical|Logistics))(?=$|[\s,;!?])/
   );
   if (entity) return entity[1].trim();
 
