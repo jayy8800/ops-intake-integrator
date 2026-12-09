@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Ops Intake Integrator",
@@ -8,9 +9,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ fontFamily: "system-ui, sans-serif", margin: 0, background: "#F2F4F7" }}>
-        {children}
-      </body>
+      <body className="antialiased bg-[#F5F7FA] text-[#13243B]">{children}</body>
     </html>
   );
 }
