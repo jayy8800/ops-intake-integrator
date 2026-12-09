@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { PersistedIntakeRun, WorkspaceRecord } from "@/lib/persistence";
 import type { ExtractedFields, SourceChannelSchema, VerifiedIntakeResult } from "@/lib/schemas";
+import type { WebhookKeyRecord } from "@/lib/webhook-keys";
 import type { z } from "zod";
 
 type SourceChannel = z.infer<typeof SourceChannelSchema>;
@@ -58,11 +59,14 @@ const SAMPLES: Array<{
 ];
 
 function badgeClass(status: string): string {
-  if (status === "READY_TO_SYNC") {
+  if (status === "READY_TO_SYNC" || status === "SYNCED") {
     return "bg-emerald-50 text-emerald-800 border-emerald-200";
   }
-  if (status === "BLOCKED") {
+  if (status === "BLOCKED" || status === "FAILED") {
     return "bg-red-50 text-red-800 border-red-200";
+  }
+  if (status === "PARTIAL") {
+    return "bg-orange-50 text-orange-800 border-orange-200";
   }
   return "bg-amber-50 text-amber-800 border-amber-200";
 }
@@ -90,6 +94,39 @@ export default function IntakeWorkspace({
   } | null>(null);
   const [runs, setRuns] = useState<PersistedIntakeRun[]>(initialRuns);
   const [selectedRunId, setSelectedRunId] = useState<string>(initialRuns[0]?.id || "");
+
+  // Milestone 3: PDF Upload, Sync/Retry, and Webhook Keys
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const [syncingRunId, setSyncingRunId] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string>("");
+
+  const [webhookKeys, setWebhookKeys] = useState<WebhookKeyRecord[]>([]);
+  const [serviceRoleReady, setServiceRoleReady] = useState<boolean>(false);
+  const [newKeyLabel, setNewKeyLabel] = useState("Zapier / Make Inbound");
+  const [creatingKey, setCreatingKey] = useState(false);
+  const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+
+  async function refreshWebhookKeys() {
+    if (!supabaseConfigured || !userEmail) return;
+    const res = await fetch("/api/workspace/webhook-keys", { method: "GET" });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        serviceRoleConfigured?: boolean;
+        keys?: WebhookKeyRecord[];
+      };
+      setServiceRoleReady(Boolean(data.serviceRoleConfigured));
+      if (Array.isArray(data.keys)) {
+        setWebhookKeys(data.keys);
+      }
+    }
+  }
+
+  useEffect(() => {
+    refreshWebhookKeys();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabaseConfigured, userEmail]);
 
   function loadSample(idx: number) {
     const s = SAMPLES[idx];
@@ -158,6 +195,104 @@ export default function IntakeWorkspace({
     }
   }
 
+  async function handlePdfUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pdfFile) {
+      setError("Please choose a .pdf file first.");
+      return;
+    }
+    setError("");
+    setPdfUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", pdfFile);
+      if (senderHint.trim()) fd.append("senderHint", senderHint.trim());
+
+      const res = await fetch("/api/intake/pdf", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "PDF upload failed");
+        return;
+      }
+      setLatestResult({
+        result: data.result,
+        saved: Boolean(data.saved),
+        deduplicated: Boolean(data.deduplicated),
+      });
+      setPdfFile(null);
+      if (data.saved) {
+        await refreshRuns();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "PDF upload error");
+    } finally {
+      setPdfUploading(false);
+    }
+  }
+
+  async function handleSyncRun(runId: string) {
+    setSyncNotice("");
+    setError("");
+    setSyncingRunId(runId);
+    try {
+      const res = await fetch(`/api/intake/${encodeURIComponent(runId)}/sync`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Sync failed");
+        return;
+      }
+      const missingHint =
+        data.mode === "dry_run" && Array.isArray(data.missingEnvKeys) && data.missingEnvKeys.length > 0
+          ? ` - missing in .env.local: ${data.missingEnvKeys.join(", ")}`
+          : "";
+      setSyncNotice(
+        `Sync finished (${data.mode === "dry_run" ? "dry-run" : "live"}${missingHint}): ${data.syncState}`
+      );
+      await refreshRuns();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sync request error");
+    } finally {
+      setSyncingRunId(null);
+    }
+  }
+
+  async function handleCreateWebhookKey(e: React.FormEvent) {
+    e.preventDefault();
+    setCreatingKey(true);
+    setRevealedSecret(null);
+    setCopiedSecret(false);
+    try {
+      const res = await fetch("/api/workspace/webhook-keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: newKeyLabel }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to create webhook key");
+        return;
+      }
+      setRevealedSecret(data.plaintextSecret || null);
+      await refreshWebhookKeys();
+    } finally {
+      setCreatingKey(false);
+    }
+  }
+
+  async function handleRevokeWebhookKey(keyId: string) {
+    const res = await fetch(`/api/workspace/webhook-keys?id=${encodeURIComponent(keyId)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      await refreshWebhookKeys();
+    }
+  }
+
   const selectedRun = runs.find((r) => r.id === selectedRunId) || runs[0] || null;
 
   return (
@@ -169,7 +304,7 @@ export default function IntakeWorkspace({
             <div className="flex items-center gap-2">
               <span className="font-semibold text-sm tracking-tight">Ops Intake Integrator</span>
               <span className="text-[11px] px-2 py-0.5 rounded bg-white/15 text-slate-200">
-                Milestone 2
+                Milestone 3
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
@@ -318,6 +453,32 @@ export default function IntakeWorkspace({
               </button>
             </form>
 
+            {/* PDF Upload */}
+            <form
+              onSubmit={handlePdfUpload}
+              className="border-t border-[#E6EAF0] pt-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold">Or Upload PDF Quote / RFQ (&lt;= 5 MB)</label>
+                <span className="text-[11px] text-[#64748B]">Text PDFs only</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
+                  className="text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#D9DEE7] file:bg-[#F2F4F7] file:text-xs file:font-semibold hover:file:bg-[#E6EAF0] flex-1 min-w-0"
+                />
+                <button
+                  type="submit"
+                  disabled={pdfUploading || !pdfFile}
+                  className="bg-[#13243B] hover:bg-[#1e3556] disabled:opacity-50 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0"
+                >
+                  {pdfUploading ? "Extracting..." : "Verify PDF"}
+                </button>
+              </div>
+            </form>
+
             {latestResult && (
               <div className="border-t border-[#E6EAF0] pt-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -411,19 +572,29 @@ export default function IntakeWorkspace({
                       <span className="text-xs font-semibold truncate">
                         {r.subject || "(No subject)"}
                       </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded border shrink-0 ${badgeClass(
-                          r.status
-                        )}`}
-                      >
-                        {r.status}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${badgeClass(
+                            r.sync_state
+                          )}`}
+                        >
+                          {r.sync_state}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeClass(
+                            r.status
+                          )}`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
                     </div>
                     <p className="text-[11px] text-[#64748B] mt-1">
                       {r.extracted_json.companyName || "Unknown company"} ·{" "}
                       {r.extracted_json.budgetAmount || "No amount"} ·{" "}
-                      {r.verification_flags.length} flag(s) ·{" "}
-                      {new Date(r.created_at).toLocaleString()}
+                      {r.verification_flags.length} flag(s)
+                      {r.source_filename ? ` · ${r.source_filename}` : ""} ·{" "}
+                      {r.created_at.slice(0, 16).replace("T", " ")} UTC
                     </p>
                   </button>
                 ))}
@@ -432,12 +603,64 @@ export default function IntakeWorkspace({
 
             {selectedRun && (
               <div className="border-t border-[#E6EAF0] pt-4 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">Audit Trail: Selected Run</span>
-                  <code className="text-[11px] text-[#64748B]">
-                    key: {selectedRun.idempotency_key}
-                  </code>
+                  <div className="flex items-center gap-2">
+                    <code className="text-[11px] text-[#64748B]">
+                      key: {selectedRun.idempotency_key}
+                    </code>
+                    {supabaseConfigured && (
+                      <button
+                        type="button"
+                        disabled={syncingRunId === selectedRun.id}
+                        onClick={() => handleSyncRun(selectedRun.id)}
+                        className="bg-[#13243B] hover:bg-[#1e3556] disabled:opacity-60 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg cursor-pointer"
+                      >
+                        {syncingRunId === selectedRun.id
+                          ? "Syncing..."
+                          : selectedRun.sync_state === "PARTIAL" ||
+                              selectedRun.sync_state === "FAILED"
+                            ? "Retry Sync"
+                            : selectedRun.sync_state === "SYNCED"
+                              ? "Re-check Sync"
+                              : "Sync to Google"}
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {syncNotice && (
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg px-2.5 py-1.5 text-[11px]">
+                    {syncNotice}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <span className={`px-2 py-0.5 rounded border font-semibold ${badgeClass(selectedRun.sync_state)}`}>
+                    Sync: {selectedRun.sync_state}
+                  </span>
+                  {selectedRun.sheet_row_range && (
+                    <span className="px-2 py-0.5 rounded border bg-slate-50 border-[#D9DEE7] text-[#13243B]">
+                      Sheet: <code>{selectedRun.sheet_row_range}</code>
+                    </span>
+                  )}
+                  {selectedRun.gmail_draft_id && (
+                    <span className="px-2 py-0.5 rounded border bg-slate-50 border-[#D9DEE7] text-[#13243B]">
+                      Gmail Draft: <code>{selectedRun.gmail_draft_id}</code>
+                    </span>
+                  )}
+                  {selectedRun.status === "BLOCKED" && !selectedRun.sheet_row_range && (
+                    <span className="px-2 py-0.5 rounded border bg-red-50 border-red-200 text-red-800">
+                      Sheets hard-skipped (BLOCKED)
+                    </span>
+                  )}
+                </div>
+
+                {selectedRun.last_sync_error && (
+                  <div className="bg-red-50 border border-red-200 text-red-800 rounded-lg px-2.5 py-1.5 text-[11px]">
+                    <strong>Last sync error:</strong> {selectedRun.last_sync_error}
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-2 bg-[#F8FAFC] border border-[#E6EAF0] rounded-lg p-3">
                   <div>
                     <span className="text-[#64748B]">Sender:</span>{" "}
@@ -472,6 +695,106 @@ export default function IntakeWorkspace({
             )}
           </section>
         </div>
+
+        {/* Webhook Keys Panel */}
+        {supabaseConfigured && userEmail && (
+          <section className="bg-white border border-[#D9DEE7] rounded-xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold">Inbound Webhook Keys</h2>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Send JSON payloads from Zapier, Make, or email parsers to{" "}
+                  <code>POST /api/webhook/intake</code> with header <code>x-webhook-key</code>.
+                </p>
+              </div>
+              <span
+                className={`text-[11px] font-semibold px-2.5 py-1 rounded border ${
+                  serviceRoleReady
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-amber-50 text-amber-800 border-amber-200"
+                }`}
+              >
+                {serviceRoleReady
+                  ? "Service Role Key Ready"
+                  : "Set SUPABASE_SERVICE_ROLE_KEY in .env.local"}
+              </span>
+            </div>
+
+            <form onSubmit={handleCreateWebhookKey} className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={newKeyLabel}
+                onChange={(e) => setNewKeyLabel(e.target.value)}
+                placeholder="Key label (e.g. Zapier Production)"
+                className="text-xs border border-[#D9DEE7] rounded-lg px-3 py-2 flex-1 min-w-[200px]"
+              />
+              <button
+                type="submit"
+                disabled={creatingKey}
+                className="bg-[#13243B] hover:bg-[#1e3556] disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer"
+              >
+                {creatingKey ? "Generating..." : "Create Webhook Key"}
+              </button>
+            </form>
+
+            {revealedSecret && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-emerald-900">
+                    Copy your new webhook key now (it will never be shown again):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(revealedSecret);
+                      setCopiedSecret(true);
+                    }}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                  >
+                    {copiedSecret ? "Copied" : "Copy Secret"}
+                  </button>
+                </div>
+                <code className="block bg-white border border-emerald-200 rounded px-2.5 py-1.5 font-mono text-[11px] break-all">
+                  {revealedSecret}
+                </code>
+              </div>
+            )}
+
+            {webhookKeys.length === 0 ? (
+              <p className="text-xs text-[#64748B]">No webhook keys created yet.</p>
+            ) : (
+              <div className="divide-y divide-[#E6EAF0] border border-[#E6EAF0] rounded-lg">
+                {webhookKeys.map((k) => (
+                  <div
+                    key={k.id}
+                    className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold">{k.label}</span>{" "}
+                      <code className="text-[11px] text-[#64748B] ml-1">{k.key_prefix}...</code>
+                      <span className="text-[11px] text-[#64748B] ml-2">
+                        {k.last_used_at
+                          ? `Last used ${k.last_used_at.slice(0, 16).replace("T", " ")} UTC`
+                          : "Never used"}
+                      </span>
+                    </div>
+                    {k.revoked_at ? (
+                      <span className="text-[11px] text-red-700 font-semibold">Revoked</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRevokeWebhookKey(k.id)}
+                        className="text-[11px] text-red-700 hover:underline font-semibold cursor-pointer"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );

@@ -19,9 +19,15 @@ export interface PersistedIntakeRun {
   raw_text: string;
   extracted_json: ExtractedFields;
   status: VerifiedIntakeResult["overallStatus"];
-  sync_state: "PENDING" | "SYNCED" | "FAILED";
+  sync_state: "PENDING" | "PARTIAL" | "SYNCED" | "FAILED";
   draft_reply_subject: string;
   draft_reply_body: string;
+  source_filename?: string | null;
+  sheet_row_range?: string | null;
+  sheet_synced_at?: string | null;
+  gmail_draft_id?: string | null;
+  gmail_drafted_at?: string | null;
+  last_sync_error?: string | null;
   created_at: string;
   verification_flags: Array<{
     id: string;
@@ -43,6 +49,7 @@ export function buildIntakeRunInsertRow(params: {
   ownerUserId: string;
   input: IntakeInput;
   verified: VerifiedIntakeResult;
+  sourceFilename?: string | null;
 }) {
   return {
     workspace_id: params.workspaceId,
@@ -57,6 +64,7 @@ export function buildIntakeRunInsertRow(params: {
     sync_state: "PENDING" as const,
     draft_reply_subject: params.verified.safeReplyDraft.subject,
     draft_reply_body: params.verified.safeReplyDraft.body,
+    ...(params.sourceFilename ? { source_filename: params.sourceFilename } : {}),
   };
 }
 
@@ -118,6 +126,7 @@ export async function saveVerifiedIntakeRun(
     ownerUserId: string;
     input: IntakeInput;
     verified: VerifiedIntakeResult;
+    sourceFilename?: string | null;
   }
 ): Promise<{ runId: string; deduplicated: boolean }> {
   // Check idempotency key first so retries cleanly return the original run without duplicate flags
@@ -176,6 +185,9 @@ export async function saveVerifiedIntakeRun(
   return { runId, deduplicated: false };
 }
 
+const RUN_SELECT_FIELDS =
+  "id, workspace_id, owner_user_id, idempotency_key, source_channel, subject, sender_hint, raw_text, extracted_json, status, sync_state, draft_reply_subject, draft_reply_body, source_filename, sheet_row_range, sheet_synced_at, gmail_draft_id, gmail_drafted_at, last_sync_error, created_at, verification_flags(id, code, severity, field, message)";
+
 export async function listWorkspaceRuns(
   supabase: SupabaseClient,
   workspaceId: string,
@@ -183,9 +195,7 @@ export async function listWorkspaceRuns(
 ): Promise<PersistedIntakeRun[]> {
   const { data, error } = await supabase
     .from("intake_runs")
-    .select(
-      "id, workspace_id, owner_user_id, idempotency_key, source_channel, subject, sender_hint, raw_text, extracted_json, status, sync_state, draft_reply_subject, draft_reply_body, created_at, verification_flags(id, code, severity, field, message)"
-    )
+    .select(RUN_SELECT_FIELDS)
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -194,4 +204,20 @@ export async function listWorkspaceRuns(
     throw new Error(`Failed to load saved intake runs: ${error.message}`);
   }
   return (data || []) as unknown as PersistedIntakeRun[];
+}
+
+export async function getIntakeRunById(
+  supabase: SupabaseClient,
+  runId: string
+): Promise<PersistedIntakeRun | null> {
+  const { data, error } = await supabase
+    .from("intake_runs")
+    .select(RUN_SELECT_FIELDS)
+    .eq("id", runId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to load intake run: ${error.message}`);
+  }
+  return (data as unknown as PersistedIntakeRun) || null;
 }

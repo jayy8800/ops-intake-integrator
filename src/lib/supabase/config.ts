@@ -12,3 +12,13 @@ export function getSupabasePublicConfig(): { url: string; key: string } | null {
 export function isSupabaseConfigured(): boolean {
   return getSupabasePublicConfig() !== null;
 }
+
+export function getSupabaseServiceRoleKey(): string | null {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!key || key.includes("YOUR_SERVER_ONLY_KEY_HERE")) return null;
+  return key;
+}
+
+export function isServiceRoleConfigured(): boolean {
+  return getSupabasePublicConfig() !== null && getSupabaseServiceRoleKey() !== null;
+}
