@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { extractDeterministically } from "@/lib/extractor";
+import { extractWithAiOrFallback } from "@/lib/ai-extractor";
 import { extractPdfIntakeText, PdfExtractionError } from "@/lib/pdf";
 import { ensureDefaultWorkspace, saveVerifiedIntakeRun } from "@/lib/persistence";
 import { IntakeInputSchema } from "@/lib/schemas";
@@ -47,12 +47,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const extracted = extractDeterministically(parsedInput.data);
+    const { extracted, engine: extractionEngine } = await extractWithAiOrFallback(parsedInput.data);
     const verified = verifyExtraction(parsedInput.data, extracted);
 
     if (!isSupabaseConfigured()) {
       return NextResponse.json({
         result: verified,
+        extractionEngine,
         saved: false,
         deduplicated: false,
         runId: null,
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       result: verified,
+      extractionEngine,
       saved: true,
       deduplicated,
       runId,

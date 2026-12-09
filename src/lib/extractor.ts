@@ -2,8 +2,23 @@ import type { ExtractedFields, IntakeInput } from "./schemas";
 
 const EMAIL_RE = /\b([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,12})\b/;
 const MONEY_RE = /(?:\$|CAD\s*|USD\s*)\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?(?:\s*[kK])?/;
-const DATE_RE =
-  /\b(\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b/i;
+const DATE_PATTERN =
+  "\\d{4}-\\d{2}-\\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?";
+const DATE_RE = new RegExp(`\\b(${DATE_PATTERN})\\b`, "i");
+const DEADLINE_LABELED_RE = new RegExp(
+  `(?:target\\s+deadline|deadline|due\\s+date|due\\s+by|needed\\s+by|completed\\s+by|by)\\s*[:\\s]+(${DATE_PATTERN})\\b`,
+  "i"
+);
+
+function extractDeadlineDate(rawText: string): string | null {
+  const labeled = DEADLINE_LABELED_RE.exec(rawText);
+  if (labeled) return labeled[1].trim();
+
+  // Skip generic header "Date: YYYY-MM-DD" lines when looking for a fallback deadline
+  const withoutHeaderDate = rawText.replace(/^Date\s*:.*$/gim, "");
+  const fallback = DATE_RE.exec(withoutHeaderDate);
+  return fallback ? fallback[1].trim() : null;
+}
 
 function inferRequestType(combined: string): ExtractedFields["requestType"] {
   const t = combined.toLowerCase();
@@ -22,7 +37,7 @@ function inferRequestType(combined: string): ExtractedFields["requestType"] {
 }
 
 function extractSenderName(rawText: string, senderHint: string): string | null {
-  const hintMatch = senderHint.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-zA-Z'\-]+)?)\s*</);
+  const hintMatch = senderHint.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-zA-Z'\-]+)?)\s*[<(]/);
   if (hintMatch) return hintMatch[1].trim();
 
   const fromMatch = rawText.match(/^(?:From|Name|Contact)\s*:\s*([A-Z][a-z]+(?:\s+[A-Z][a-zA-Z'\-]+)?)/m);
@@ -58,7 +73,7 @@ export function extractDeterministically(input: IntakeInput): ExtractedFields {
 
   const emailMatch = EMAIL_RE.exec(combined);
   const moneyMatch = MONEY_RE.exec(input.rawText);
-  const dateMatch = DATE_RE.exec(input.rawText);
+  const deadlineDate = extractDeadlineDate(input.rawText);
 
   const firstMeaningfulLine =
     input.rawText
@@ -74,7 +89,7 @@ export function extractDeterministically(input: IntakeInput): ExtractedFields {
     companyName: extractCompanyName(input.rawText),
     requestType: inferRequestType(combined),
     budgetAmount: moneyMatch ? moneyMatch[0].trim() : null,
-    deadlineDate: dateMatch ? dateMatch[1].trim() : null,
+    deadlineDate,
     summary: firstMeaningfulLine.slice(0, 200),
   };
 }

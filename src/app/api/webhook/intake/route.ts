@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { extractDeterministically } from "@/lib/extractor";
+import { extractWithAiOrFallback } from "@/lib/ai-extractor";
 import { saveVerifiedIntakeRun } from "@/lib/persistence";
 import { IntakeInputSchema } from "@/lib/schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const extracted = extractDeterministically(parsedInput.data);
+    const { extracted, engine: extractionEngine } = await extractWithAiOrFallback(parsedInput.data);
     const verified = verifyExtraction(parsedInput.data, extracted);
 
     const { runId, deduplicated } = await saveVerifiedIntakeRun(adminSupabase, {
@@ -59,6 +59,7 @@ export async function POST(request: Request) {
         ok: true,
         runId,
         deduplicated,
+        extractionEngine,
         status: verified.overallStatus,
         syncState: outcome.syncState,
         mode: outcome.mode,

@@ -1,6 +1,13 @@
 import { redirect } from "next/navigation";
 import IntakeWorkspace from "@/components/IntakeWorkspace";
-import { ensureDefaultWorkspace, listWorkspaceRuns, type PersistedIntakeRun, type WorkspaceRecord } from "@/lib/persistence";
+import { isGeminiConfigured } from "@/lib/ai-extractor";
+import { getGoogleOAuthConfig } from "@/lib/integrations/google";
+import {
+  ensureDefaultWorkspace,
+  listWorkspaceRuns,
+  type PersistedIntakeRun,
+  type WorkspaceRecord,
+} from "@/lib/persistence";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
@@ -8,11 +15,15 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const configured = isSupabaseConfigured();
+  const googleLiveReady = Boolean(getGoogleOAuthConfig());
+  const geminiConfigured = isGeminiConfigured();
 
   if (!configured) {
     return (
       <IntakeWorkspace
         supabaseConfigured={false}
+        googleLiveReady={googleLiveReady}
+        geminiConfigured={geminiConfigured}
         userEmail={null}
         workspace={null}
         initialRuns={[]}
@@ -38,6 +49,8 @@ export default async function HomePage() {
   return (
     <IntakeWorkspace
       supabaseConfigured={true}
+      googleLiveReady={googleLiveReady}
+      geminiConfigured={geminiConfigured}
       userEmail={email}
       workspace={workspace}
       initialRuns={runs}

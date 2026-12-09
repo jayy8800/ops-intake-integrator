@@ -36,6 +36,15 @@ export interface PersistedIntakeRun {
     field: string;
     message: string;
   }>;
+  sync_events?: Array<{
+    id: string;
+    target: "google_sheets" | "gmail_draft";
+    mode: "live" | "dry_run";
+    status: "SUCCESS" | "SKIPPED_ALREADY_SYNCED" | "SKIPPED_BLOCKED" | "FAILED";
+    external_ref: string | null;
+    detail: string;
+    created_at: string;
+  }>;
 }
 
 export function buildWorkspaceName(email: string | null): string {
@@ -186,7 +195,7 @@ export async function saveVerifiedIntakeRun(
 }
 
 const RUN_SELECT_FIELDS =
-  "id, workspace_id, owner_user_id, idempotency_key, source_channel, subject, sender_hint, raw_text, extracted_json, status, sync_state, draft_reply_subject, draft_reply_body, source_filename, sheet_row_range, sheet_synced_at, gmail_draft_id, gmail_drafted_at, last_sync_error, created_at, verification_flags(id, code, severity, field, message)";
+  "id, workspace_id, owner_user_id, idempotency_key, source_channel, subject, sender_hint, raw_text, extracted_json, status, sync_state, draft_reply_subject, draft_reply_body, source_filename, sheet_row_range, sheet_synced_at, gmail_draft_id, gmail_drafted_at, last_sync_error, created_at, verification_flags(id, code, severity, field, message), sync_events(id, target, mode, status, external_ref, detail, created_at)";
 
 export async function listWorkspaceRuns(
   supabase: SupabaseClient,

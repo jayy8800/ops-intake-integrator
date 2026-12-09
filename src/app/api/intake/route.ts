@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { extractDeterministically } from "@/lib/extractor";
+import { extractWithAiOrFallback, type ExtractionEngine } from "@/lib/ai-extractor";
 import {
   ensureDefaultWorkspace,
   listWorkspaceRuns,
@@ -58,7 +58,8 @@ export async function POST(request: Request) {
     }
 
     // Optional override allows testing an external LLM's extracted output against our deterministic verifier
-    let extracted = extractDeterministically(parsedInput.data);
+    let extracted;
+    let extractionEngine: ExtractionEngine = "deterministic_rules";
     if (
       rawBody &&
       typeof rawBody === "object" &&
@@ -76,13 +77,24 @@ export async function POST(request: Request) {
         );
       }
       extracted = parsedCandidate.data;
+      extractionEngine = "candidate_override";
+    } else {
+      const outcome = await extractWithAiOrFallback(parsedInput.data);
+      extracted = outcome.extracted;
+      extractionEngine = outcome.engine;
     }
 
     const verified = verifyExtraction(parsedInput.data, extracted);
 
     if (!isSupabaseConfigured()) {
       return NextResponse.json(
-        { result: verified, saved: false, deduplicated: false, runId: null },
+        {
+          result: verified,
+          extractionEngine,
+          saved: false,
+          deduplicated: false,
+          runId: null,
+        },
         { status: 200 }
       );
     }
@@ -106,6 +118,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         result: verified,
+        extractionEngine,
         saved: true,
         deduplicated,
         runId,
