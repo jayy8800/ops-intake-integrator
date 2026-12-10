@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ExtractedFields, IntakeInput, VerificationFlag, VerifiedIntakeResult } from "./schemas";
+import type {
+  ExtractedFields,
+  IntakeInput,
+  PlaybookId,
+  VerificationFlag,
+  VerifiedIntakeResult,
+} from "./schemas";
 
 export interface WorkspaceRecord {
   id: string;
@@ -14,6 +20,7 @@ export interface PersistedIntakeRun {
   owner_user_id: string;
   idempotency_key: string;
   source_channel: IntakeInput["sourceChannel"];
+  playbook?: PlaybookId;
   subject: string;
   sender_hint: string;
   raw_text: string;
@@ -23,6 +30,8 @@ export interface PersistedIntakeRun {
   draft_reply_subject: string;
   draft_reply_body: string;
   source_filename?: string | null;
+  gmail_message_id?: string | null;
+  gmail_thread_id?: string | null;
   sheet_row_range?: string | null;
   sheet_synced_at?: string | null;
   gmail_draft_id?: string | null;
@@ -59,6 +68,8 @@ export function buildIntakeRunInsertRow(params: {
   input: IntakeInput;
   verified: VerifiedIntakeResult;
   sourceFilename?: string | null;
+  gmailMessageId?: string | null;
+  gmailThreadId?: string | null;
 }) {
   return {
     workspace_id: params.workspaceId,
@@ -74,6 +85,11 @@ export function buildIntakeRunInsertRow(params: {
     draft_reply_subject: params.verified.safeReplyDraft.subject,
     draft_reply_body: params.verified.safeReplyDraft.body,
     ...(params.sourceFilename ? { source_filename: params.sourceFilename } : {}),
+    ...(params.gmailMessageId ? { gmail_message_id: params.gmailMessageId } : {}),
+    ...(params.gmailThreadId ? { gmail_thread_id: params.gmailThreadId } : {}),
+    ...(params.input.playbook && params.input.playbook !== "b2b_quotes"
+      ? { playbook: params.input.playbook }
+      : {}),
   };
 }
 
@@ -136,8 +152,23 @@ export async function saveVerifiedIntakeRun(
     input: IntakeInput;
     verified: VerifiedIntakeResult;
     sourceFilename?: string | null;
+    gmailMessageId?: string | null;
+    gmailThreadId?: string | null;
   }
 ): Promise<{ runId: string; deduplicated: boolean }> {
+  // Check gmail_message_id first if present so identical Gmail messages never duplicate
+  if (params.gmailMessageId) {
+    const { data: existingGmail } = await supabase
+      .from("intake_runs")
+      .select("id")
+      .eq("workspace_id", params.workspaceId)
+      .eq("gmail_message_id", params.gmailMessageId)
+      .limit(1);
+    if (existingGmail && existingGmail.length > 0) {
+      return { runId: String(existingGmail[0].id), deduplicated: true };
+    }
+  }
+
   // Check idempotency key first so retries cleanly return the original run without duplicate flags
   const { data: existing, error: lookupErr } = await supabase
     .from("intake_runs")
@@ -194,8 +225,35 @@ export async function saveVerifiedIntakeRun(
   return { runId, deduplicated: false };
 }
 
-const RUN_SELECT_FIELDS =
+const RUN_SELECT_FIELDS_V3 =
+  "id, workspace_id, owner_user_id, idempotency_key, source_channel, subject, sender_hint, raw_text, extracted_json, status, sync_state, draft_reply_subject, draft_reply_body, source_filename, gmail_message_id, gmail_thread_id, playbook, sheet_row_range, sheet_synced_at, gmail_draft_id, gmail_drafted_at, last_sync_error, created_at, verification_flags(id, code, severity, field, message), sync_events(id, target, mode, status, external_ref, detail, created_at)";
+
+const RUN_SELECT_FIELDS_V2_FALLBACK =
   "id, workspace_id, owner_user_id, idempotency_key, source_channel, subject, sender_hint, raw_text, extracted_json, status, sync_state, draft_reply_subject, draft_reply_body, source_filename, sheet_row_range, sheet_synced_at, gmail_draft_id, gmail_drafted_at, last_sync_error, created_at, verification_flags(id, code, severity, field, message), sync_events(id, target, mode, status, external_ref, detail, created_at)";
+
+export async function findExistingGmailMessageIds(
+  supabase: SupabaseClient,
+  workspaceId: string,
+  messageIds: string[]
+): Promise<Set<string>> {
+  if (messageIds.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("intake_runs")
+    .select("gmail_message_id")
+    .eq("workspace_id", workspaceId)
+    .in("gmail_message_id", messageIds);
+
+  if (error) {
+    throw new Error(
+      `Failed to check existing Gmail message IDs (have you run 003_inbox_sync_schema.sql?): ${error.message}`
+    );
+  }
+  return new Set(
+    (data || [])
+      .map((row) => row.gmail_message_id as string | null)
+      .filter((id): id is string => Boolean(id))
+  );
+}
 
 export async function listWorkspaceRuns(
   supabase: SupabaseClient,
@@ -204,12 +262,23 @@ export async function listWorkspaceRuns(
 ): Promise<PersistedIntakeRun[]> {
   const { data, error } = await supabase
     .from("intake_runs")
-    .select(RUN_SELECT_FIELDS)
+    .select(RUN_SELECT_FIELDS_V3)
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(limit);
 
   if (error) {
+    if (error.code === "42703" || error.message.includes("gmail_message_id")) {
+      const retry = await supabase
+        .from("intake_runs")
+        .select(RUN_SELECT_FIELDS_V2_FALLBACK)
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (!retry.error) {
+        return (retry.data || []) as unknown as PersistedIntakeRun[];
+      }
+    }
     throw new Error(`Failed to load saved intake runs: ${error.message}`);
   }
   return (data || []) as unknown as PersistedIntakeRun[];
@@ -221,11 +290,21 @@ export async function getIntakeRunById(
 ): Promise<PersistedIntakeRun | null> {
   const { data, error } = await supabase
     .from("intake_runs")
-    .select(RUN_SELECT_FIELDS)
+    .select(RUN_SELECT_FIELDS_V3)
     .eq("id", runId)
     .maybeSingle();
 
   if (error) {
+    if (error.code === "42703" || error.message.includes("gmail_message_id")) {
+      const retry = await supabase
+        .from("intake_runs")
+        .select(RUN_SELECT_FIELDS_V2_FALLBACK)
+        .eq("id", runId)
+        .maybeSingle();
+      if (!retry.error) {
+        return (retry.data as unknown as PersistedIntakeRun) || null;
+      }
+    }
     throw new Error(`Failed to load intake run: ${error.message}`);
   }
   return (data as unknown as PersistedIntakeRun) || null;

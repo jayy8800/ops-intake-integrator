@@ -1,9 +1,16 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { ExtractionEngine } from "@/lib/ai-extractor";
+import { PLAYBOOK_LIST, PLAYBOOKS } from "@/lib/playbooks";
 import type { PersistedIntakeRun, WorkspaceRecord } from "@/lib/persistence";
-import type { ExtractedFields, SourceChannelSchema, VerifiedIntakeResult } from "@/lib/schemas";
+import type {
+  ExtractedFields,
+  PlaybookId,
+  SourceChannelSchema,
+  VerifiedIntakeResult,
+} from "@/lib/schemas";
 import type { WebhookKeyRecord } from "@/lib/webhook-keys";
 import type { z } from "zod";
 
@@ -15,53 +22,11 @@ interface Props {
   supabaseConfigured: boolean;
   googleLiveReady: boolean;
   geminiConfigured: boolean;
+  gmailIntakeLabel: string;
   userEmail: string | null;
   workspace: WorkspaceRecord | null;
   initialRuns: PersistedIntakeRun[];
 }
-
-const SAMPLES: Array<{
-  label: string;
-  sourceChannel: SourceChannel;
-  subject: string;
-  senderHint: string;
-  rawText: string;
-  candidateExtraction?: ExtractedFields;
-}> = [
-  {
-    label: "1. Clean Quote (READY)",
-    sourceChannel: "email",
-    subject: "HVAC retrofit quote for 1400 King St W",
-    senderHint: "Rachel Kim <rachel@northstarmech.ca>",
-    rawText:
-      "Hi team,\n\nWe need a quote for two rooftop HVAC units at our Mississauga warehouse. Budget is around $18,500 and we need installation completed by 2026-12-20.\n\nBest,\nRachel Kim\nNorthstar Mechanical Inc.\nrachel@northstarmech.ca",
-  },
-  {
-    label: "2. Hallucinated Price Trap (BLOCKED)",
-    sourceChannel: "email",
-    subject: "Maintenance inquiry",
-    senderHint: "Alex Patel <alex@apexlogistics.ca>",
-    rawText:
-      "Hello, can someone call us next week to look at our warehouse heating unit? Hearing is still pending board review so nothing is approved yet. Thanks, Alex Patel, Apex Logistics Corp.",
-    candidateExtraction: {
-      senderName: "Alex Patel",
-      senderEmail: "alex@apexlogistics.ca",
-      companyName: "Apex Logistics Corp.",
-      requestType: "quote_request",
-      budgetAmount: "$42,000",
-      deadlineDate: null,
-      summary: "Client approved the $42,000 maintenance contract and is ready to proceed.",
-    },
-  },
-  {
-    label: "3. Missing Contact Info (CHECK)",
-    sourceChannel: "web_form",
-    subject: "Website inquiry",
-    senderHint: "",
-    rawText:
-      "Need pricing for commercial cleaning twice a week for a 4,000 sq ft office near Evans Ave.",
-  },
-];
 
 function badgeClass(status: string): string {
   if (status === "READY_TO_SYNC" || status === "SYNCED" || status === "SUCCESS") {
@@ -77,7 +42,7 @@ function badgeClass(status: string): string {
 }
 
 function engineLabel(engine?: ExtractionEngine): string {
-  if (engine === "gemini_flash") return "Gemini 2.5 Flash + Deterministic Gate";
+  if (engine === "gemini_flash") return "Gemini Flash + Deterministic Gate";
   if (engine === "candidate_override") return "Simulated Hallucinated AI + Deterministic Gate";
   return "Deterministic Rules + Verification Gate";
 }
@@ -86,24 +51,31 @@ export default function IntakeWorkspace({
   supabaseConfigured,
   googleLiveReady,
   geminiConfigured,
+  gmailIntakeLabel,
   userEmail,
   workspace,
   initialRuns,
 }: Props) {
   const [activeTab, setActiveTab] = useState<ActiveTab>("submit");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [playbook, setPlaybook] = useState<PlaybookId>("creator_agency");
+  const currentPlaybook = PLAYBOOKS[playbook];
 
-  const [sourceChannel, setSourceChannel] = useState<SourceChannel>("email");
-  const [subject, setSubject] = useState(SAMPLES[0].subject);
-  const [senderHint, setSenderHint] = useState(SAMPLES[0].senderHint);
-  const [rawText, setRawText] = useState(SAMPLES[0].rawText);
+  const [sourceChannel, setSourceChannel] = useState<SourceChannel>(
+    currentPlaybook.samples[0].sourceChannel
+  );
+  const [subject, setSubject] = useState(currentPlaybook.samples[0].subject);
+  const [senderHint, setSenderHint] = useState(currentPlaybook.samples[0].senderHint);
+  const [rawText, setRawText] = useState(currentPlaybook.samples[0].rawText);
   const [candidateOverride, setCandidateOverride] = useState<ExtractedFields | undefined>(
-    undefined
+    currentPlaybook.samples[0].candidateExtraction
   );
 
   const [submitting, setSubmitting] = useState(false);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfUploading, setPdfUploading] = useState(false);
+  const [scanningInbox, setScanningInbox] = useState(false);
+  const [inboxNotice, setInboxNotice] = useState("");
   const [syncingRunId, setSyncingRunId] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState("");
   const [error, setError] = useState("");
@@ -144,14 +116,59 @@ export default function IntakeWorkspace({
     return runs.filter((r) => r.status === statusFilter);
   }, [runs, statusFilter]);
 
+  function switchPlaybook(next: PlaybookId) {
+    setPlaybook(next);
+    const first = PLAYBOOKS[next].samples[0];
+    setSourceChannel(first.sourceChannel);
+    setSubject(first.subject);
+    setSenderHint(first.senderHint);
+    setRawText(first.rawText);
+    setCandidateOverride(first.candidateExtraction);
+    setError("");
+  }
+
   function loadSample(idx: number) {
-    const s = SAMPLES[idx];
+    const s = currentPlaybook.samples[idx];
     setSourceChannel(s.sourceChannel);
     setSubject(s.subject);
     setSenderHint(s.senderHint);
     setRawText(s.rawText);
     setCandidateOverride(s.candidateExtraction);
     setError("");
+  }
+
+  async function handleScanLiveInbox() {
+    setError("");
+    setInboxNotice("");
+    setScanningInbox(true);
+    try {
+      const res = await fetch("/api/inbox/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playbook, autoSync: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Live Gmail inbox scan failed");
+        return;
+      }
+
+      const errSuffix =
+        Array.isArray(data.errors) && data.errors.length > 0
+          ? ` (${data.errors.length} error: ${data.errors[0]})`
+          : "";
+      setInboxNotice(
+        `Scanned Gmail label "${data.label}": found ${data.foundInLabel}, imported ${data.imported} new, skipped ${data.skippedDuplicates} already processed.${errSuffix}`
+      );
+      if (data.imported > 0) {
+        await refreshRuns(data.runs?.[0]?.runId);
+        setActiveTab("audit");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Live inbox scan request failed");
+    } finally {
+      setScanningInbox(false);
+    }
   }
 
   async function refreshRuns(selectId?: string) {
@@ -199,6 +216,7 @@ export default function IntakeWorkspace({
     try {
       const payload: Record<string, unknown> = {
         sourceChannel,
+        playbook,
         subject,
         senderHint,
         rawText,
@@ -388,7 +406,7 @@ export default function IntakeWorkspace({
                 {googleLiveReady ? "Google Sheets + Gmail: Live" : "Google Sync: Dry-Run"}
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15">
-                {geminiConfigured ? "AI: Gemini 2.5 Flash + Gate" : "AI: Deterministic Gate"}
+                {geminiConfigured ? "AI: Live Gemini Flash + Gate" : "AI: Deterministic Gate"}
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-1">
@@ -399,6 +417,12 @@ export default function IntakeWorkspace({
           </div>
 
           <div className="flex items-center gap-3 text-xs">
+            <Link
+              href="/"
+              className="text-slate-300 hover:text-white underline underline-offset-4 transition"
+            >
+              Public Demo
+            </Link>
             {userEmail ? (
               <>
                 <span className="text-slate-300 hidden sm:inline">{userEmail}</span>
@@ -504,16 +528,36 @@ export default function IntakeWorkspace({
             </button>
           </div>
 
-          {supabaseConfigured && (
-            <button
-              type="button"
-              onClick={() => refreshRuns()}
-              className="text-xs font-semibold bg-white hover:bg-[#F2F4F7] border border-[#D9DEE7] px-3 py-2 rounded-lg cursor-pointer"
-            >
-              Refresh Cloud Data
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {supabaseConfigured && googleLiveReady && (
+              <button
+                type="button"
+                disabled={scanningInbox}
+                onClick={handleScanLiveInbox}
+                className="text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white px-3.5 py-2 rounded-lg transition cursor-pointer"
+              >
+                {scanningInbox
+                  ? `Scanning "${gmailIntakeLabel}"...`
+                  : `Scan Live Inbox (${gmailIntakeLabel})`}
+              </button>
+            )}
+            {supabaseConfigured && (
+              <button
+                type="button"
+                onClick={() => refreshRuns()}
+                className="text-xs font-semibold bg-white hover:bg-[#F2F4F7] border border-[#D9DEE7] px-3 py-2 rounded-lg cursor-pointer"
+              >
+                Refresh Cloud Data
+              </button>
+            )}
+          </div>
         </div>
+
+        {inboxNotice && (
+          <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+            {inboxNotice}
+          </div>
+        )}
 
         {error && (
           <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
@@ -525,16 +569,31 @@ export default function IntakeWorkspace({
         {activeTab === "submit" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <section className="lg:col-span-6 bg-white border border-[#D9DEE7] rounded-xl p-5 space-y-4">
-              <div>
-                <h2 className="text-base font-semibold">Incoming Client Request</h2>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  Test an email, web form, or real PDF quote. Every extracted dollar figure, email,
-                  and deadline is checked directly against the raw source text.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold">{currentPlaybook.title}</h2>
+                  <p className="text-xs text-[#64748B] mt-0.5">{currentPlaybook.subtitle}</p>
+                </div>
+                <div className="inline-flex bg-[#F2F4F7] border border-[#D9DEE7] rounded-lg p-0.5 gap-0.5">
+                  {PLAYBOOK_LIST.map((pb) => (
+                    <button
+                      key={pb.id}
+                      type="button"
+                      onClick={() => switchPlaybook(pb.id)}
+                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition cursor-pointer ${
+                        playbook === pb.id
+                          ? "bg-[#13243B] text-white"
+                          : "text-[#475569] hover:text-[#13243B]"
+                      }`}
+                    >
+                      {pb.shortLabel}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {SAMPLES.map((s, idx) => (
+                {currentPlaybook.samples.map((s, idx) => (
                   <button
                     key={s.label}
                     type="button"

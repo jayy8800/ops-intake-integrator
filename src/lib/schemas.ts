@@ -2,8 +2,12 @@ import { z } from "zod";
 
 export const SourceChannelSchema = z.enum(["email", "web_form", "pdf_text"]);
 
+export const PlaybookIdSchema = z.enum(["creator_agency", "b2b_quotes", "real_estate"]);
+export type PlaybookId = z.infer<typeof PlaybookIdSchema>;
+
 export const IntakeInputSchema = z.object({
   sourceChannel: SourceChannelSchema.default("email"),
+  playbook: PlaybookIdSchema.default("b2b_quotes"),
   subject: z.string().trim().max(240).default(""),
   senderHint: z.string().trim().max(200).optional().default(""),
   rawText: z
@@ -53,6 +57,7 @@ export const VerifiedIntakeResultSchema = z.object({
   idempotencyKey: z.string(),
   overallStatus: z.enum(["READY_TO_SYNC", "NEEDS_HUMAN_CHECK", "BLOCKED"]),
   sourceChannel: SourceChannelSchema,
+  playbook: PlaybookIdSchema.default("b2b_quotes"),
   extracted: ExtractedFieldsSchema,
   flags: z.array(VerificationFlagSchema),
   safeReplyDraft: z.object({

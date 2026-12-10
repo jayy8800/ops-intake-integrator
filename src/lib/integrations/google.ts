@@ -151,6 +151,10 @@ export async function appendSheetRow(
   };
 }
 
+export function getGmailIntakeLabel(): string {
+  return process.env.GMAIL_INTAKE_LABEL?.trim() || "Ops-Intake";
+}
+
 export async function createGmailDraft(
   params: {
     accessToken: string;
@@ -165,6 +169,11 @@ export async function createGmailDraft(
     body: params.run.draft_reply_body,
   });
 
+  const messagePayload: { raw: string; threadId?: string } = { raw };
+  if (params.run.gmail_thread_id) {
+    messagePayload.threadId = params.run.gmail_thread_id;
+  }
+
   // Draft-only endpoint: never calls /messages/send
   const res = await fetchImpl("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
     method: "POST",
@@ -173,7 +182,7 @@ export async function createGmailDraft(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      message: { raw },
+      message: messagePayload,
     }),
   });
 

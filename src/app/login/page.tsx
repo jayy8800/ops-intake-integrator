@@ -31,7 +31,7 @@ export default function LoginPage() {
           return;
         }
         if (data.session) {
-          router.push("/");
+          router.push("/dashboard");
           router.refresh();
           return;
         }
@@ -47,7 +47,7 @@ export default function LoginPage() {
           setError(signInErr.message);
           return;
         }
-        router.push("/");
+        router.push("/dashboard");
         router.refresh();
       }
     } catch (err) {

@@ -6,6 +6,7 @@ import { verifyExtraction } from "../verifier";
 
 const PDF_STYLE_INPUT: IntakeInput = {
   sourceChannel: "pdf_text",
+  playbook: "b2b_quotes",
   subject: "sample-hvac-quote",
   senderHint: "Rachel Kim (rachel@northstarmech.ca)",
   rawText: [
@@ -109,14 +110,22 @@ describe("Ops Intake Integrator - Milestone 4 AI Extractor + Fallback", () => {
     expect(verified.flags.some((f) => f.code === "HALLUCINATED_AMOUNT")).toBe(true);
   });
 
-  it("falls back cleanly to deterministic rules when Gemini returns malformed JSON or HTTP 503", async () => {
-    const failingFetch: typeof fetch = async () => new Response("Service unavailable", { status: 503 });
+  it("falls back across configured Gemini models and then cleanly to deterministic rules on HTTP 503", async () => {
+    const calledModels: string[] = [];
+    const failingFetch: typeof fetch = async (input) => {
+      calledModels.push(String(input));
+      return new Response("Service unavailable", { status: 503 });
+    };
 
     const res = await extractWithAiOrFallback(PDF_STYLE_INPUT, {
       apiKey: "fake-key-for-test",
+      models: ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
       fetchImpl: failingFetch,
     });
 
+    expect(calledModels).toHaveLength(2);
+    expect(calledModels[0]).toContain("gemini-3.5-flash-lite");
+    expect(calledModels[1]).toContain("gemini-3.8-flash");
     expect(res.engine).toBe("deterministic_rules");
     expect(res.fallbackReason).toContain("503");
     expect(res.extracted.companyName).toBe("Northstar Mechanical Inc.");

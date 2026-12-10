@@ -160,6 +160,7 @@ export function verifyExtraction(
     idempotencyKey: computeIdempotencyKey(input),
     overallStatus,
     sourceChannel: input.sourceChannel,
+    playbook: input.playbook || "b2b_quotes",
     extracted,
     flags,
     safeReplyDraft: {

@@ -1,8 +1,10 @@
 # Ops Intake Integrator
 
-Production full-stack B2B intake and verification pipeline built with **Next.js 15**, **Supabase Postgres + Row-Level Security**, **Gemini 2.5 Flash** (with deterministic fallback), and **direct Google OAuth2 REST integrations** (Google Sheets + Gmail Drafts).
+**Live Interactive Demo:** https://ops-intake-integrator.vercel.app
 
-Built to solve a concrete operations problem in \$2M to \$20M B2B companies: staff lose 10 to 20 hours/week re-typing messy inbound emails, web forms, and PDF quotes into spreadsheets and CRMs, while naive AI automations silently hallucinate numbers, duplicate rows on retry, or auto-send unverified replies.
+Production full-stack intake and verification pipeline built with **Next.js 15**, **Supabase Postgres + Row-Level Security**, **Gemini Flash** (configurable live models with deterministic fallback), and **direct Google OAuth2 REST integrations** (labeled Gmail Inbox capture, Google Sheets, and threaded Gmail Drafts).
+
+Supports 3 ready-to-run playbooks on one universal schema: **Creator & Agency Brand Deals**, **B2B Quotes & PDFs**, and **Commercial Real Estate Inquiries**.
 
 ---
 
@@ -54,9 +56,10 @@ flowchart LR
    npm install
    ```
 2. Copy `.env.example` to `.env.local` and fill in your Supabase, Google OAuth2, and optional `GEMINI_API_KEY` values (never commit `.env.local`).
-3. Run both SQL migrations in **Supabase SQL Editor** in order:
+3. Run all 3 SQL migrations in **Supabase SQL Editor** in order:
    - `supabase/migrations/001_ops_intake_schema.sql`
    - `supabase/migrations/002_integrations_schema.sql`
+   - `supabase/migrations/003_inbox_sync_schema.sql`
 4. Run automated tests and start locally:
    ```bash
    npm test

@@ -1,13 +1,6 @@
-import { redirect } from "next/navigation";
-import IntakeWorkspace from "@/components/IntakeWorkspace";
+import PublicDemoLanding from "@/components/PublicDemoLanding";
 import { isGeminiConfigured } from "@/lib/ai-extractor";
 import { getGoogleOAuthConfig } from "@/lib/integrations/google";
-import {
-  ensureDefaultWorkspace,
-  listWorkspaceRuns,
-  type PersistedIntakeRun,
-  type WorkspaceRecord,
-} from "@/lib/persistence";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
@@ -18,42 +11,27 @@ export default async function HomePage() {
   const googleLiveReady = Boolean(getGoogleOAuthConfig());
   const geminiConfigured = isGeminiConfigured();
 
-  if (!configured) {
-    return (
-      <IntakeWorkspace
-        supabaseConfigured={false}
-        googleLiveReady={googleLiveReady}
-        geminiConfigured={geminiConfigured}
-        userEmail={null}
-        workspace={null}
-        initialRuns={[]}
-      />
-    );
-  }
+  let isSignedIn = false;
+  let userEmail: string | null = null;
 
-  const { supabase, userId, email } = await getAuthenticatedUser();
-  if (!supabase || !userId) {
-    redirect("/login");
-  }
-
-  let workspace: WorkspaceRecord | null = null;
-  let runs: PersistedIntakeRun[] = [];
-
-  try {
-    workspace = await ensureDefaultWorkspace(supabase, userId, email);
-    runs = await listWorkspaceRuns(supabase, workspace.id);
-  } catch {
-    // If migration SQL has not been run yet in Supabase SQL Editor, render workspace cleanly with empty runs
+  if (configured) {
+    try {
+      const auth = await getAuthenticatedUser();
+      if (auth.userId) {
+        isSignedIn = true;
+        userEmail = auth.email;
+      }
+    } catch {
+      // Keep public landing page resilient if auth check fails
+    }
   }
 
   return (
-    <IntakeWorkspace
-      supabaseConfigured={true}
-      googleLiveReady={googleLiveReady}
+    <PublicDemoLanding
+      isSignedIn={isSignedIn}
+      userEmail={userEmail}
       geminiConfigured={geminiConfigured}
-      userEmail={email}
-      workspace={workspace}
-      initialRuns={runs}
+      googleLiveReady={googleLiveReady}
     />
   );
 }
