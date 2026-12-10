@@ -20,8 +20,56 @@ describe("Ops Intake Integrator - Milestone 5 Gmail Inbox Capture & Public Rate 
 
   it("scopes Gmail inbox query strictly to the dedicated Ops-Intake label and allows self-sent test emails", () => {
     const q = buildGmailIntakeQuery("Ops-Intake");
-    expect(q).toBe('label:"Ops-Intake" -in:draft -in:spam -in:trash');
+    expect(q).toBe("label:ops-intake -in:draft -in:spam -in:trash");
     expect(q).not.toContain("-in:sent");
+  });
+
+  it("resolves exact labelId (matching space or hyphen variants) and passes labelIds to Gmail messages.list", async () => {
+    const urls: string[] = [];
+    const mockFetch: typeof fetch = async (input) => {
+      const u = String(input);
+      urls.push(u);
+      if (u.endsWith("/labels")) {
+        return new Response(
+          JSON.stringify({ labels: [{ id: "Label_42", name: "Ops Intake" }] }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ messages: [{ id: "msg-1", threadId: "t-1" }] }), {
+        status: 200,
+      });
+    };
+
+    const msgs = await listLabeledGmailMessageIds({
+      accessToken: "tok",
+      label: "Ops-Intake",
+      fetchImpl: mockFetch,
+    });
+
+    expect(msgs).toHaveLength(1);
+    expect(urls[1]).toContain("labelIds=Label_42");
+  });
+
+  it("reports connected Gmail account cleanly when Ops-Intake label does not exist yet", async () => {
+    const mockFetch: typeof fetch = async (input) => {
+      const u = String(input);
+      if (u.endsWith("/labels")) {
+        return new Response(JSON.stringify({ labels: [{ id: "INBOX", name: "INBOX" }] }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ emailAddress: "businessjaysingh@gmail.com" }), {
+        status: 200,
+      });
+    };
+
+    await expect(
+      listLabeledGmailMessageIds({
+        accessToken: "tok",
+        label: "Ops-Intake",
+        fetchImpl: mockFetch,
+      })
+    ).rejects.toThrow(/businessjaysingh@gmail\.com/);
   });
 
   it("surfaces actionable 403 message when gmail.readonly scope is missing", async () => {

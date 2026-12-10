@@ -29,11 +29,15 @@ export interface ParsedInboxEmail {
   attachmentFilename: string | null;
 }
 
+export function normalizeLabelKey(name: string): string {
+  return name.trim().toLowerCase().replace(/[\s_-]+/g, "-");
+}
+
 export function buildGmailIntakeQuery(label: string): string {
   const cleanLabel = label.replace(/"/g, "").trim() || "Ops-Intake";
   // Strictly scoped to the dedicated label only (never reads private unlabeled emails).
   // Intentionally omits -in:sent so self-sent test emails with the Ops-Intake label are still captured.
-  return `label:"${cleanLabel}" -in:draft -in:spam -in:trash`;
+  return `label:${normalizeLabelKey(cleanLabel)} -in:draft -in:spam -in:trash`;
 }
 
 export function decodeBase64Url(data: string): Buffer {
@@ -131,6 +135,70 @@ async function fetchWithTimeout(
   }
 }
 
+export async function resolveGmailLabelId(params: {
+  accessToken: string;
+  label: string;
+  fetchImpl?: FetchLike;
+}): Promise<{ labelId: string; labelName: string } | null> {
+  const fetchImpl = params.fetchImpl ?? fetch;
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    "https://gmail.googleapis.com/gmail/v1/users/me/labels",
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+    }
+  );
+
+  const data = (await res.json().catch(() => ({}))) as {
+    labels?: Array<{ id?: string; name?: string }>;
+    error?: { message?: string };
+  };
+
+  if (!res.ok) {
+    if (res.status === 403) {
+      throw new Error(
+        `Gmail inbox read requires the gmail.readonly OAuth scope (${data.error?.message || "403 insufficient scope"}). Re-authorize your refresh token in OAuth Playground with spreadsheets, gmail.compose, and gmail.readonly.`
+      );
+    }
+    throw new Error(
+      `Gmail list labels failed (${res.status}): ${data.error?.message || "unknown error"}`
+    );
+  }
+
+  const targetKey = normalizeLabelKey(params.label);
+  const match = (data.labels || []).find(
+    (l) => l.id && l.name && normalizeLabelKey(l.name) === targetKey
+  );
+
+  if (!match || !match.id || !match.name) {
+    return null;
+  }
+
+  return { labelId: match.id, labelName: match.name };
+}
+
+async function getConnectedGmailEmail(
+  accessToken: string,
+  fetchImpl: FetchLike
+): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout(
+      fetchImpl,
+      "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { emailAddress?: string };
+    return data.emailAddress || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function listLabeledGmailMessageIds(params: {
   accessToken: string;
   label: string;
@@ -139,10 +207,24 @@ export async function listLabeledGmailMessageIds(params: {
 }): Promise<Array<{ id: string; threadId?: string }>> {
   const fetchImpl = params.fetchImpl ?? fetch;
   const maxResults = Math.min(Math.max(params.maxResults ?? 10, 1), 15);
-  const query = buildGmailIntakeQuery(params.label);
-  const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(
-    query
-  )}&maxResults=${maxResults}`;
+
+  const resolved = await resolveGmailLabelId({
+    accessToken: params.accessToken,
+    label: params.label,
+    fetchImpl,
+  });
+
+  if (!resolved) {
+    const email = await getConnectedGmailEmail(params.accessToken, fetchImpl);
+    const acctText = email ? ` in ${email}` : " in your connected Gmail account";
+    throw new Error(
+      `Gmail label "${params.label}" was not found${acctText}. Create a label named "${params.label}" in that exact Gmail inbox and apply it to your test email.`
+    );
+  }
+
+  const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(
+    resolved.labelId
+  )}&q=${encodeURIComponent("-in:draft -in:spam -in:trash")}&maxResults=${maxResults}`;
 
   const res = await fetchWithTimeout(fetchImpl, url, {
     method: "GET",
