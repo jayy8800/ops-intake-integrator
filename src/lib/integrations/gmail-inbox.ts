@@ -16,6 +16,7 @@ export interface GmailPayloadPart {
 export interface GmailFullMessage {
   id: string;
   threadId?: string;
+  labelIds?: string[];
   snippet?: string;
   payload?: GmailPayloadPart;
 }
@@ -204,27 +205,35 @@ export async function listLabeledGmailMessageIds(params: {
   label: string;
   maxResults?: number;
   fetchImpl?: FetchLike;
-}): Promise<Array<{ id: string; threadId?: string }>> {
+}): Promise<{
+  messages: Array<{ id: string; threadId?: string }>;
+  labelName: string;
+  connectedEmail: string | null;
+}> {
   const fetchImpl = params.fetchImpl ?? fetch;
   const maxResults = Math.min(Math.max(params.maxResults ?? 10, 1), 15);
 
-  const resolved = await resolveGmailLabelId({
-    accessToken: params.accessToken,
-    label: params.label,
-    fetchImpl,
-  });
+  const [resolved, connectedEmail] = await Promise.all([
+    resolveGmailLabelId({
+      accessToken: params.accessToken,
+      label: params.label,
+      fetchImpl,
+    }),
+    getConnectedGmailEmail(params.accessToken, fetchImpl),
+  ]);
 
   if (!resolved) {
-    const email = await getConnectedGmailEmail(params.accessToken, fetchImpl);
-    const acctText = email ? ` in ${email}` : " in your connected Gmail account";
+    const acctText = connectedEmail ? ` in ${connectedEmail}` : " in your connected Gmail account";
     throw new Error(
       `Gmail label "${params.label}" was not found${acctText}. Create a label named "${params.label}" in that exact Gmail inbox and apply it to your test email.`
     );
   }
 
+  // Note: Omit q=-in:draft because Gmail evaluates -in:draft at the thread level and hides
+  // labeled threads that already have a draft reply. Spam/Trash are excluded by default.
   const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(
     resolved.labelId
-  )}&q=${encodeURIComponent("-in:draft -in:spam -in:trash")}&maxResults=${maxResults}`;
+  )}&maxResults=${maxResults}`;
 
   const res = await fetchWithTimeout(fetchImpl, url, {
     method: "GET",
@@ -247,7 +256,11 @@ export async function listLabeledGmailMessageIds(params: {
     );
   }
 
-  return data.messages || [];
+  return {
+    messages: data.messages || [],
+    labelName: resolved.labelName,
+    connectedEmail,
+  };
 }
 
 export async function fetchAndParseGmailMessage(params: {
@@ -274,6 +287,10 @@ export async function fetchAndParseGmailMessage(params: {
     throw new Error(
       `Failed to fetch Gmail message ${params.messageId} (${res.status}): ${msg.error?.message || "unknown error"}`
     );
+  }
+
+  if (Array.isArray(msg.labelIds) && msg.labelIds.includes("DRAFT")) {
+    throw new Error("SKIP_DRAFT_MESSAGE");
   }
 
   const headers = msg.payload?.headers;

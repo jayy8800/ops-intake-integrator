@@ -99,7 +99,7 @@ export async function POST(request: Request) {
 
     const intakeLabel = getGmailIntakeLabel();
     const accessToken = await exchangeRefreshToken(googleCfg);
-    const listed = await listLabeledGmailMessageIds({
+    const { messages: listed, labelName, connectedEmail } = await listLabeledGmailMessageIds({
       accessToken,
       label: intakeLabel,
       maxResults: 10,
@@ -108,7 +108,8 @@ export async function POST(request: Request) {
     if (listed.length === 0) {
       return NextResponse.json({
         ok: true,
-        label: intakeLabel,
+        label: labelName,
+        connectedEmail,
         foundInLabel: 0,
         imported: 0,
         skippedDuplicates: 0,
@@ -189,15 +190,18 @@ export async function POST(request: Request) {
           });
         }
       } catch (err) {
-        errors.push(
-          `Message ${msgRef.id}: ${err instanceof Error ? err.message : "processing failed"}`
-        );
+        const msg = err instanceof Error ? err.message : "processing failed";
+        if (msg === "SKIP_DRAFT_MESSAGE") {
+          continue;
+        }
+        errors.push(`Message ${msgRef.id}: ${msg}`);
       }
     }
 
     return NextResponse.json({
       ok: true,
-      label: intakeLabel,
+      label: labelName,
+      connectedEmail,
       foundInLabel: listed.length,
       imported: importedRuns.length,
       skippedDuplicates,

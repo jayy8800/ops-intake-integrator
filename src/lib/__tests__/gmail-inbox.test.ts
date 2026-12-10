@@ -24,7 +24,7 @@ describe("Ops Intake Integrator - Milestone 5 Gmail Inbox Capture & Public Rate 
     expect(q).not.toContain("-in:sent");
   });
 
-  it("resolves exact labelId (matching space or hyphen variants) and passes labelIds to Gmail messages.list", async () => {
+  it("resolves exact labelId (matching space or hyphen variants) and passes labelIds without thread-hiding -in:draft", async () => {
     const urls: string[] = [];
     const mockFetch: typeof fetch = async (input) => {
       const u = String(input);
@@ -35,19 +35,28 @@ describe("Ops Intake Integrator - Milestone 5 Gmail Inbox Capture & Public Rate 
           { status: 200 }
         );
       }
+      if (u.endsWith("/profile")) {
+        return new Response(JSON.stringify({ emailAddress: "businessjaysingh@gmail.com" }), {
+          status: 200,
+        });
+      }
       return new Response(JSON.stringify({ messages: [{ id: "msg-1", threadId: "t-1" }] }), {
         status: 200,
       });
     };
 
-    const msgs = await listLabeledGmailMessageIds({
+    const res = await listLabeledGmailMessageIds({
       accessToken: "tok",
       label: "Ops-Intake",
       fetchImpl: mockFetch,
     });
 
-    expect(msgs).toHaveLength(1);
-    expect(urls[1]).toContain("labelIds=Label_42");
+    expect(res.messages).toHaveLength(1);
+    expect(res.labelName).toBe("Ops Intake");
+    expect(res.connectedEmail).toBe("businessjaysingh@gmail.com");
+    const msgListUrl = urls.find((u) => u.includes("/messages?"));
+    expect(msgListUrl).toContain("labelIds=Label_42");
+    expect(msgListUrl).not.toContain("-in%3Adraft");
   });
 
   it("reports connected Gmail account cleanly when Ops-Intake label does not exist yet", async () => {

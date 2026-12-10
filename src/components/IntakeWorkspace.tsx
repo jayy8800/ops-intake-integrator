@@ -157,8 +157,9 @@ export default function IntakeWorkspace({
         Array.isArray(data.errors) && data.errors.length > 0
           ? ` (${data.errors.length} error: ${data.errors[0]})`
           : "";
+      const acctHint = data.connectedEmail ? ` in ${data.connectedEmail}` : "";
       setInboxNotice(
-        `Scanned Gmail label "${data.label}": found ${data.foundInLabel}, imported ${data.imported} new, skipped ${data.skippedDuplicates} already processed.${errSuffix}`
+        `Scanned Gmail label "${data.label}"${acctHint}: found ${data.foundInLabel}, imported ${data.imported} new, skipped ${data.skippedDuplicates} already processed.${errSuffix}`
       );
       if (data.imported > 0) {
         await refreshRuns(data.runs?.[0]?.runId);
