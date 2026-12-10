@@ -125,8 +125,9 @@ export function verifyExtraction(
       ? "NEEDS_HUMAN_CHECK"
       : "READY_TO_SYNC";
 
-  // Build safe reply draft with explicit human-check blanks (never auto-sent)
+  // Build playbook-aware safe reply draft with explicit human-check blanks (never auto-sent)
   const greetingName = extracted.senderName ? extracted.senderName.split(/\s+/)[0] : "there";
+  const playbook = input.playbook || "b2b_quotes";
   const blankNotes: string[] = [];
   if (!extracted.budgetAmount || flags.some((f) => f.field === "budgetAmount")) {
     blankNotes.push("- Budget / scope confirmation: [YOUR CHECKED BUDGET]");
@@ -138,19 +139,23 @@ export function verifyExtraction(
     blankNotes.push("- Open verification item: [YOUR CHECKED ANSWER FROM RAW SOURCE]");
   }
 
-  const replyLines = [
-    `Hi ${greetingName},`,
-    "",
-    `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""}. We received your ${extracted.requestType.replace(/_/g, " ")}.`,
-  ];
+  let openerLine = `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""}. We received your ${extracted.requestType.replace(/_/g, " ")}.`;
+  let cleanConfirmLine = `We logged your details (${extracted.budgetAmount}, target ${extracted.deadlineDate}) and will follow up at [YOUR TIME 1].`;
+
+  if (playbook === "creator_agency") {
+    openerLine = `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""} about working together.`;
+    cleanConfirmLine = `I noted the ${extracted.budgetAmount} budget and ${extracted.deadlineDate} target launch date. Happy to confirm deliverables, usage rights, and next steps at [YOUR TIME 1].`;
+  } else if (playbook === "real_estate") {
+    openerLine = `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""} regarding the space inquiry.`;
+    cleanConfirmLine = `We noted your ${extracted.budgetAmount} budget and ${extracted.deadlineDate} target timeline, and can confirm availability and tour slots at [YOUR TIME 1].`;
+  }
+
+  const replyLines = [`Hi ${greetingName},`, "", openerLine];
 
   if (blankNotes.length > 0) {
-    replyLines.push("", "Before we finalize next steps, let us confirm:", ...blankNotes);
+    replyLines.push("", "Before we lock in next steps, let us confirm:", ...blankNotes);
   } else {
-    replyLines.push(
-      "",
-      `We logged your details (${extracted.budgetAmount}, target ${extracted.deadlineDate}) and will follow up at [YOUR TIME 1].`
-    );
+    replyLines.push("", cleanConfirmLine);
   }
 
   replyLines.push("", "Best,", "[YOUR NAME]");
