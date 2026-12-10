@@ -13,7 +13,7 @@ Supports 3 ready-to-run playbooks on one universal schema: **Creator & Agency Br
 ```mermaid
 flowchart LR
     A["Email / Web Form / PDF Quote<br/>(UI Upload or POST /api/webhook/intake)"] --> B["Zod Validation +<br/>unpdf Text Extractor"]
-    B --> C["Gemini 2.5 Flash<br/>(or Deterministic Fallback)"]
+    B --> C["Gemini 3.5 Flash-Lite<br/>(or Deterministic Fallback)"]
     C --> D["Deterministic Source-Verification Gate<br/>(Checks every $, email, date & approval claim)"]
     D --> E["Supabase Postgres<br/>(RLS Multi-Tenant + Idempotency Key)"]
     E -->|"READY_TO_SYNC / CHECK"| F["Google Sheets API v4<br/>(valueInputOption=RAW)"]
@@ -41,10 +41,10 @@ flowchart LR
 
 ## Tech Stack
 - **Frontend & API:** Next.js 15 (App Router, TypeScript, Tailwind CSS)
-- **Validation & Testing:** Zod + Vitest (`32` unit & integration tests + GitHub Actions CI)
+- **Validation & Testing:** Zod + Vitest (`40` unit & integration tests + GitHub Actions CI)
 - **Database & Auth:** Supabase Postgres (`@supabase/ssr`, RLS migrations in `supabase/migrations/`)
 - **Document Parsing:** `unpdf` (serverless-safe PDF extraction, `<= 5 MB`, rejects empty/scanned PDFs with `422`)
-- **AI Extraction:** Gemini 2.5 Flash REST API (optional `GEMINI_API_KEY`) with automatic `$0` deterministic fallback
+- **AI Extraction:** Gemini 3.5 Flash-Lite REST API (optional `GEMINI_API_KEY`) with automatic `$0` deterministic fallback
 - **External Integrations:** Direct Google OAuth2 refresh-token exchange + Sheets v4 + Gmail v1 Drafts REST (zero heavy SDK bloat)
 
 ---
