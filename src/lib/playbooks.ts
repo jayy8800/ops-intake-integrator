@@ -68,12 +68,12 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
         },
       },
       {
-        label: "Missing Rate & Terms",
-        sourceChannel: "web_form",
-        subject: "Inbound brand inquiry",
-        senderHint: "",
+        label: "Exclusivity & AI Clause Risk",
+        sourceChannel: "email",
+        subject: "Q1 Serum Launch - 2 TikToks + 1 IG Reel (Glow Botanics)",
+        senderHint: "Chloe Park <chloe@glowbotanics.co>",
         rawText:
-          "Looking to partner with two of your lifestyle creators on a TikTok launch before January. Let us know availability and rates.",
+          "Hi team,\n\nGlow Botanics would love to book 2 TikTok videos + 1 IG Reel for our January serum drop. Gross offer is $6,500 USD (Net 60) with 30-day skincare exclusivity and perpetual paid usage rights including AI likeness rights by 2027-01-10.\n\nBest,\nChloe Park\nGlow Botanics\nchloe@glowbotanics.co",
       },
     ],
   },

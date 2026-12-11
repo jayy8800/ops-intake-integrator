@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { analyzeCreatorDeal, type ActiveExclusivityRule } from "./creator-deal-rules";
 import type {
   ExtractedFields,
   IntakeInput,
@@ -33,15 +34,20 @@ export function computeIdempotencyKey(input: IntakeInput): string {
 /**
  * Deterministic Source-Verification Gate.
  * Checks every extracted field (whether from rules or an LLM) directly against
- * the raw source text so blank fields and AI hallucinations cannot silently sync.
+ * the raw source text so blank fields, AI hallucinations, and creator exclusivity
+ * conflicts cannot silently sync to Airtable, Google Sheets, or client CRMs.
  */
 export function verifyExtraction(
   input: IntakeInput,
-  extracted: ExtractedFields
+  extracted: ExtractedFields,
+  options?: {
+    activeExclusivities?: ActiveExclusivityRule[];
+  }
 ): VerifiedIntakeResult {
   const flags: VerificationFlag[] = [];
   const rawLower = input.rawText.toLowerCase();
   const fullSourceLower = `${input.subject}\n${input.senderHint}\n${input.rawText}`.toLowerCase();
+  const playbook = input.playbook || "b2b_quotes";
 
   // Check 1: Budget / dollar amount must actually appear in the raw source text
   if (extracted.budgetAmount) {
@@ -117,6 +123,48 @@ export function verifyExtraction(
     });
   }
 
+  // Check 6 (Creator & Talent Agency Guardrails): Deliverables, Commission Split, Usage Rights, Exclusivity, AI-Likeness
+  let enrichedExtracted: ExtractedFields = extracted;
+  if (playbook === "creator_agency") {
+    const budgetGrounded = !flags.some((f) => f.field === "budgetAmount");
+    const creatorTerms = analyzeCreatorDeal(
+      input.rawText,
+      budgetGrounded ? extracted.budgetAmount : null,
+      extracted.companyName,
+      { activeExclusivities: options?.activeExclusivities }
+    );
+    enrichedExtracted = { ...extracted, creatorTerms };
+
+    if (creatorTerms.exclusivityConflict) {
+      flags.push({
+        code: "EXCLUSIVITY_CONFLICT",
+        severity: "block",
+        field: "exclusivity",
+        message: creatorTerms.exclusivityConflict,
+      });
+    }
+
+    if (creatorTerms.hasPerpetualUsageRisk) {
+      flags.push({
+        code: "USAGE_RIGHTS_SCOPE_RISK",
+        severity: "warn",
+        field: "usageRights",
+        message:
+          "Brand requested perpetual or unlimited usage rights. Confirm buyout pricing before accepting.",
+      });
+    }
+
+    if (creatorTerms.hasAiLikenessClause) {
+      flags.push({
+        code: "AI_LIKENESS_CLAUSE",
+        severity: "warn",
+        field: "usageRights",
+        message:
+          "AI likeness, model training, or no-AI legal language detected. Review contract terms carefully.",
+      });
+    }
+  }
+
   const hasBlock = flags.some((f) => f.severity === "block");
   const hasWarn = flags.some((f) => f.severity === "warn");
   const overallStatus = hasBlock
@@ -127,15 +175,24 @@ export function verifyExtraction(
 
   // Build playbook-aware safe reply draft with explicit human-check blanks (never auto-sent)
   const greetingName = extracted.senderName ? extracted.senderName.split(/\s+/)[0] : "there";
-  const playbook = input.playbook || "b2b_quotes";
   const blankNotes: string[] = [];
   if (!extracted.budgetAmount || flags.some((f) => f.field === "budgetAmount")) {
-    blankNotes.push("- Budget / scope confirmation: [YOUR CHECKED BUDGET]");
+    blankNotes.push(
+      playbook === "creator_agency"
+        ? "- Gross rate / scope confirmation: [YOUR CHECKED RATE]"
+        : "- Budget / scope confirmation: [YOUR CHECKED BUDGET]"
+    );
   }
   if (!extracted.deadlineDate || flags.some((f) => f.field === "deadlineDate")) {
-    blankNotes.push("- Target date / next step: [YOUR CHECKED TIMELINE]");
+    blankNotes.push("- Target go-live / draft timeline: [YOUR CHECKED TIMELINE]");
   }
-  if (hasBlock) {
+  if (flags.some((f) => f.code === "EXCLUSIVITY_CONFLICT")) {
+    blankNotes.push("- Category exclusivity conflict check: [CONFIRM ALTERNATE CREATOR OR WINDOW]");
+  }
+  if (flags.some((f) => f.code === "USAGE_RIGHTS_SCOPE_RISK" || f.code === "AI_LIKENESS_CLAUSE")) {
+    blankNotes.push("- Usage rights & AI likeness terms: [YOUR CHECKED USAGE BUYOUT]");
+  }
+  if (hasBlock && !flags.some((f) => f.code === "EXCLUSIVITY_CONFLICT")) {
     blankNotes.push("- Open verification item: [YOUR CHECKED ANSWER FROM RAW SOURCE]");
   }
 
@@ -143,8 +200,11 @@ export function verifyExtraction(
   let cleanConfirmLine = `We logged your details (${extracted.budgetAmount}, target ${extracted.deadlineDate}) and will follow up at [YOUR TIME 1].`;
 
   if (playbook === "creator_agency") {
-    openerLine = `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""} about working together.`;
-    cleanConfirmLine = `I noted the ${extracted.budgetAmount} budget and ${extracted.deadlineDate} target launch date. Happy to confirm deliverables, usage rights, and next steps at [YOUR TIME 1].`;
+    const terms = enrichedExtracted.creatorTerms;
+    openerLine = `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""} about partnering with our roster.`;
+    const delivPart = terms?.deliverables ? ` for ${terms.deliverables}` : "";
+    const usagePart = terms?.usageRights ? ` (${terms.usageRights})` : "";
+    cleanConfirmLine = `We logged your brief${delivPart} at ${extracted.budgetAmount}${usagePart} targeting ${extracted.deadlineDate}. Happy to confirm creator availability and final terms at [YOUR TIME 1].`;
   } else if (playbook === "real_estate") {
     openerLine = `Thanks for reaching out${extracted.companyName ? ` from ${extracted.companyName}` : ""} regarding the space inquiry.`;
     cleanConfirmLine = `We noted your ${extracted.budgetAmount} budget and ${extracted.deadlineDate} target timeline, and can confirm availability and tour slots at [YOUR TIME 1].`;
@@ -165,8 +225,8 @@ export function verifyExtraction(
     idempotencyKey: computeIdempotencyKey(input),
     overallStatus,
     sourceChannel: input.sourceChannel,
-    playbook: input.playbook || "b2b_quotes",
-    extracted,
+    playbook,
+    extracted: enrichedExtracted,
     flags,
     safeReplyDraft: {
       to: flags.some((f) => f.field === "senderEmail") ? null : extracted.senderEmail,

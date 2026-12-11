@@ -2,9 +2,9 @@
 
 **Live Interactive Demo:** https://ops-intake-integrator.vercel.app
 
-Production full-stack intake and verification pipeline built with **Next.js 15**, **Supabase Postgres + Row-Level Security**, **Gemini Flash** (configurable live models with deterministic fallback), and **direct Google OAuth2 REST integrations** (labeled Gmail Inbox capture, Google Sheets, and threaded Gmail Drafts).
+Production full-stack **Creator & Revenue Deal Verification Engine** built with **Next.js 15**, **Supabase Postgres + Row-Level Security**, model-agnostic structured extraction (with `$0` deterministic fallback), a **Deterministic Policy & Source-Verification Gate**, and **multi-destination sync adapters** (Airtable, Google Sheets, Slack `#deals-pipeline`, and threaded Gmail Drafts).
 
-Supports 3 ready-to-run playbooks on one universal schema: **Creator & Agency Brand Deals**, **B2B Quotes & PDFs**, and **Commercial Real Estate Inquiries**.
+Built for high-volume creator, UGC, and talent management agencies so inbound brand deals are checked word-for-word against raw messages and active roster exclusivity rules before touching any tracker or inbox.
 
 ---
 
@@ -12,14 +12,14 @@ Supports 3 ready-to-run playbooks on one universal schema: **Creator & Agency Br
 
 ```mermaid
 flowchart LR
-    A["Email / Web Form / PDF Quote<br/>(UI Upload or POST /api/webhook/intake)"] --> B["Zod Validation +<br/>unpdf Text Extractor"]
-    B --> C["Gemini 3.5 Flash-Lite<br/>(or Deterministic Fallback)"]
-    C --> D["Deterministic Source-Verification Gate<br/>(Checks every $, email, date & approval claim)"]
-    D --> E["Supabase Postgres<br/>(RLS Multi-Tenant + Idempotency Key)"]
-    E -->|"READY_TO_SYNC / CHECK"| F["Google Sheets API v4<br/>(valueInputOption=RAW)"]
-    E -->|"BLOCKED"| G["Hard-Skip Sheets<br/>(SKIPPED_BLOCKED)"]
-    E --> H["Gmail API v1 Drafts Only<br/>(/users/me/drafts + Human Blanks)"]
-    F --> I["Append-Only sync_events<br/>& Executive Audit UI"]
+    A["Inbound Channels<br/>(Gmail Labels, PDF Briefs, Webhooks)"] --> B["Typed Validation +<br/>unpdf Text Extraction"]
+    B --> C["Model-Agnostic Extraction<br/>(Canonical Deal JSON)"]
+    C --> D["Deterministic Policy Gate<br/>(Rate Grounding, Exclusivity Conflicts,<br/>Usage/AI-Likeness & Approval Guard)"]
+    D --> E["Supabase Postgres State Store<br/>(RLS Isolation + Idempotent Checkpoint)"]
+    E -->|"VERIFIED / CHECK"| F["Multi-Destination Sync Bus<br/>(Airtable · Google Sheets · Slack)"]
+    E -->|"BLOCKED / CONFLICT"| G["Hard-Skip CRM & Sheets<br/>(Slack Risk Alert Only)"]
+    E --> H["Human-in-the-Loop Drafts<br/>(Threaded Gmail Drafts Only)"]
+    F --> I["Append-Only Audit Trail<br/>& Deal Inspector UI"]
     G --> I
     H --> I
 ```

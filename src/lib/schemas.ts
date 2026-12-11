@@ -19,6 +19,23 @@ export const IntakeInputSchema = z.object({
 
 export type IntakeInput = z.infer<typeof IntakeInputSchema>;
 
+export const CreatorDealTermsSchema = z.object({
+  deliverables: z.string().nullable(),
+  usageRights: z.string().nullable(),
+  exclusivityCategory: z.string().nullable(),
+  exclusivityWindow: z.string().nullable(),
+  paymentTerms: z.string().nullable(),
+  commissionRatePct: z.number().min(0).max(100),
+  grossNumeric: z.number().nullable(),
+  agencyCutFormatted: z.string().nullable(),
+  creatorNetFormatted: z.string().nullable(),
+  hasPerpetualUsageRisk: z.boolean(),
+  hasAiLikenessClause: z.boolean(),
+  exclusivityConflict: z.string().nullable(),
+});
+
+export type CreatorDealTerms = z.infer<typeof CreatorDealTermsSchema>;
+
 export const ExtractedFieldsSchema = z.object({
   senderName: z.string().nullable(),
   senderEmail: z.string().nullable(),
@@ -34,6 +51,7 @@ export const ExtractedFieldsSchema = z.object({
   budgetAmount: z.string().nullable(),
   deadlineDate: z.string().nullable(),
   summary: z.string(),
+  creatorTerms: CreatorDealTermsSchema.optional(),
 });
 
 export type ExtractedFields = z.infer<typeof ExtractedFieldsSchema>;
@@ -45,6 +63,9 @@ export const VerificationFlagSchema = z.object({
     "UNVERIFIED_DEADLINE",
     "PREMATURE_APPROVAL_CLAIM",
     "MISSING_CRITICAL_FIELD",
+    "EXCLUSIVITY_CONFLICT",
+    "USAGE_RIGHTS_SCOPE_RISK",
+    "AI_LIKENESS_CLAUSE",
   ]),
   severity: z.enum(["block", "warn"]),
   field: z.string(),
