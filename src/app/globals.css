@@ -1,13 +1,58 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
-  background-color: #fafafb;
-  color: #09090b;
+  background-color: #050608;
+  color: #f4f5f7;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.headline-metallic {
+  background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 58%, #9ca3af 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.verified-serif-glow {
+  background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 24px rgba(16, 185, 129, 0.28));
+}
+
+.obsidian-glass-window {
+  background: rgba(13, 15, 19, 0.91);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 70px -10px rgba(16, 185, 129, 0.14),
+    0 36px 80px -12px rgba(0, 0, 0, 0.78);
+}
+
+.obsidian-capsule {
+  background: rgba(23, 27, 34, 0.72);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 16px 36px -8px rgba(0, 0, 0, 0.6);
+}
+
+.obsidian-btn-metallic {
+  background: linear-gradient(180deg, rgba(84, 92, 106, 0.9) 0%, rgba(44, 49, 58, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.obsidian-btn-metallic:hover {
+  background: linear-gradient(180deg, rgba(100, 110, 126, 0.95) 0%, rgba(56, 62, 74, 0.98) 100%);
 }

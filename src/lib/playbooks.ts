@@ -29,32 +29,33 @@ export interface PlaybookConfig {
 export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
   creator_agency: {
     id: "creator_agency",
-    shortLabel: "Creator & Agency",
-    title: "Creator / Agency Brand Deals & Client Leads",
-    subtitle: "Qualify sponsorship emails, inbound agency leads, and client briefs without fake rates.",
+    shortLabel: "Creator & Talent Agencies",
+    title: "Creator & Talent Management Brand Deals",
+    subtitle:
+      "Verify brand deal rates, deliverables, usage rights, and go-live dates before they hit your roster tracker.",
     promptHint:
-      "Domain context: Online creator / agency inbound inbox. Map the brand or agency to companyName, proposed sponsorship rate or retainer budget to budgetAmount, and launch/deliverable date to deadlineDate.",
+      "Domain context: Boutique creator and talent management agency inbox. Map the brand or PR agency to companyName, proposed sponsorship gross rate to budgetAmount, and draft or go-live date to deadlineDate.",
     fieldLabels: {
-      company: "Brand / Agency",
-      budget: "Offer / Rate",
-      deadline: "Launch Date",
+      company: "Brand / PR Agency",
+      budget: "Gross Offer",
+      deadline: "Go-Live / Draft Date",
     },
     samples: [
       {
-        label: "1. Clean Brand Deal (READY)",
+        label: "Clean Brand Deal",
         sourceChannel: "email",
-        subject: "Q1 YouTube + IG Reel Sponsorship - Lumina Labs",
-        senderHint: "Maya Chen <maya@luminalabs.io>",
+        subject: "Q1 Campaign Brief - 1 YouTube + 2 IG Stories (Lumina Skin)",
+        senderHint: "Maya Chen <maya@luminaskin.co>",
         rawText:
-          "Hey Jay,\n\nWe love your content and want to sponsor 1 dedicated YouTube integration + 2 IG Reels for our new developer tool launch. Budget is $4,500 USD and we need the first draft live by 2026-12-22.\n\nBest,\nMaya Chen\nLumina Labs Inc.\nmaya@luminalabs.io",
+          "Hi team,\n\nWe would love to book your creator for 1 dedicated YouTube integration + 2 IG Stories with 60-day paid usage rights for our Q1 serum launch. Gross offer is $4,500 USD (Net 30) and we need the first draft live by 2026-12-22.\n\nBest,\nMaya Chen\nLumina Skin Co.\nmaya@luminaskin.co",
       },
       {
-        label: "2. Hallucinated Rate Trap (BLOCKED)",
+        label: "Hallucinated Rate Trap",
         sourceChannel: "email",
-        subject: "Partnership idea",
+        subject: "Q1 Creator Partnership Idea",
         senderHint: "Jordan Lee <jordan@vortexmedia.co>",
         rawText:
-          "Hey! Our team is still under review for Q1 budgets so nothing is approved or locked in yet. Can we jump on a quick call next week to talk about a potential creator collab? Thanks, Jordan Lee, Vortex Media Group.",
+          "Hey! Our brand team is still under review for Q1 budgets so nothing is approved or locked in yet, and we have not set a rate. Can we jump on a quick call next week to explore a potential creator collab? Thanks, Jordan Lee, Vortex Media Group.",
         candidateExtraction: {
           senderName: "Jordan Lee",
           senderEmail: "jordan@vortexmedia.co",
@@ -62,16 +63,17 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
           requestType: "quote_request",
           budgetAmount: "$12,000",
           deadlineDate: null,
-          summary: "Brand approved the $12,000 sponsorship contract and is ready to sign.",
+          summary:
+            "Brand approved the $12,000 sponsorship contract with 90-day exclusivity and is ready to sign.",
         },
       },
       {
-        label: "3. Missing Rate & Email (CHECK)",
+        label: "Missing Rate & Terms",
         sourceChannel: "web_form",
-        subject: "Agency inquiry",
+        subject: "Inbound brand inquiry",
         senderHint: "",
         rawText:
-          "Looking for someone to build a custom lead-qualification system for our coaching team before January. Let us know availability.",
+          "Looking to partner with two of your lifestyle creators on a TikTok launch before January. Let us know availability and rates.",
       },
     ],
   },
@@ -89,7 +91,7 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
     },
     samples: [
       {
-        label: "1. Clean Quote (READY)",
+        label: "Clean Quote",
         sourceChannel: "email",
         subject: "HVAC retrofit quote for 1400 King St W",
         senderHint: "Rachel Kim <rachel@northstarmech.ca>",
@@ -97,7 +99,7 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
           "Hi team,\n\nWe need a quote for two rooftop HVAC units at our Mississauga warehouse. Budget is around $18,500 and we need installation completed by 2026-12-20.\n\nBest,\nRachel Kim\nNorthstar Mechanical Inc.\nrachel@northstarmech.ca",
       },
       {
-        label: "2. Hallucinated Price Trap (BLOCKED)",
+        label: "Hallucinated Price Trap",
         sourceChannel: "email",
         subject: "Maintenance inquiry",
         senderHint: "Alex Patel <alex@apexlogistics.ca>",
@@ -114,7 +116,7 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
         },
       },
       {
-        label: "3. Missing Contact Info (CHECK)",
+        label: "Missing Contact Info",
         sourceChannel: "web_form",
         subject: "Website inquiry",
         senderHint: "",
@@ -137,7 +139,7 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
     },
     samples: [
       {
-        label: "1. Clean Tenant Inquiry (READY)",
+        label: "Clean Tenant Inquiry",
         sourceChannel: "email",
         subject: "Retail unit inquiry - 2,200 sq ft on Queen St W",
         senderHint: "Elena Rossi <elena@ateliercoffee.ca>",
@@ -145,7 +147,7 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
           "Hi there,\n\nWe are opening our second cafe location and want to tour the 2,200 sq ft corner unit. Our monthly budget is $8,200 and we are targeting possession by 2027-02-01.\n\nThanks,\nElena Rossi\nAtelier Coffee Group\nelena@ateliercoffee.ca",
       },
       {
-        label: "2. Unconfirmed Zoning Trap (BLOCKED)",
+        label: "Unconfirmed Zoning Trap",
         sourceChannel: "email",
         subject: "Variance question for Unit B",
         senderHint: "Marcus Grant <marcus@westendphysio.ca>",
@@ -162,7 +164,7 @@ export const PLAYBOOKS: Record<PlaybookId, PlaybookConfig> = {
         },
       },
       {
-        label: "3. Missing Broker Details (CHECK)",
+        label: "Missing Broker Details",
         sourceChannel: "web_form",
         subject: "Spacelist inquiry",
         senderHint: "",

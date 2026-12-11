@@ -12,7 +12,7 @@ interface Props {
 
 /**
  * Highlights [YOUR ...] human-review blanks as subtle amber chips
- * so reviewers immediately spot what needs a human decision before sending.
+ * so talent managers immediately see what needs human judgment before sending.
  */
 function renderHighlightedBody(body: string) {
   const parts = body.split(/(\[[A-Z0-9\s/]+\])/g);
@@ -21,7 +21,7 @@ function renderHighlightedBody(body: string) {
       return (
         <span
           key={idx}
-          className="inline-block bg-amber-50 text-amber-900 border border-amber-200 font-mono text-[11px] font-medium px-1.5 py-0.5 rounded mx-0.5 align-baseline"
+          className="inline-block bg-amber-500/15 text-amber-300 border border-amber-400/30 font-mono text-[11px] font-medium px-1.5 py-0.5 rounded mx-0.5 align-baseline"
         >
           {part}
         </span>
@@ -39,15 +39,25 @@ export default function DraftPreviewCard({
   gmailDraftId,
 }: Props) {
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white overflow-hidden">
-      {/* Clean Enterprise Draft Header */}
-      <div className="bg-zinc-50 border-b border-zinc-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="rounded-xl border border-white/[0.10] bg-[#101319] overflow-hidden">
+      {/* Header */}
+      <div className="bg-white/[0.03] border-b border-white/[0.07] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-zinc-900">Reply Draft Ready</span>
-          <span className="text-[11px] text-zinc-500">Saved in Gmail only, never auto-sent</span>
+          <svg
+            className="w-3.5 h-3.5 text-emerald-400 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+          >
+            <rect x="2" y="4" width="20" height="16" rx="2.5" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" strokeLinecap="round" />
+          </svg>
+          <span className="font-semibold text-zinc-100">Staged Gmail Draft</span>
+          <span className="text-[11px] text-zinc-500 hidden sm:inline">Never auto-sent</span>
           {threaded && (
-            <span className="text-[11px] font-medium text-zinc-600 bg-white border border-zinc-200 px-1.5 py-0.5 rounded">
-              Threaded reply
+            <span className="text-[10px] font-mono text-zinc-400 bg-white/[0.05] border border-white/[0.08] px-1.5 py-0.5 rounded">
+              Threaded
             </span>
           )}
         </div>
@@ -58,11 +68,11 @@ export default function DraftPreviewCard({
               href="https://mail.google.com/mail/u/0/#drafts"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 bg-white hover:bg-zinc-100 border border-zinc-300 px-2.5 py-1 rounded-md transition"
+              className="obsidian-btn-metallic inline-flex items-center gap-1 text-[11px] font-medium text-zinc-100 px-2.5 py-1 rounded-md transition"
             >
               Open in Gmail Drafts
               <svg
-                className="w-3 h-3 text-zinc-500"
+                className="w-3 h-3 text-zinc-300"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -72,33 +82,33 @@ export default function DraftPreviewCard({
               </svg>
             </a>
           ) : (
-            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-              Draft Preview
+            <span className="text-[10px] font-mono font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded">
+              Draft Only
             </span>
           )}
         </div>
       </div>
 
-      {/* Email Metadata Rows */}
-      <div className="divide-y divide-zinc-100 text-xs bg-white border-b border-zinc-200">
+      {/* Metadata */}
+      <div className="divide-y divide-white/[0.06] text-xs border-b border-white/[0.07]">
         <div className="px-4 py-2 flex items-center gap-3">
-          <span className="text-zinc-400 w-14 shrink-0 font-medium">To</span>
+          <span className="text-zinc-500 w-14 shrink-0">To</span>
           {to ? (
-            <span className="text-zinc-900 font-mono text-[12px] break-all">{to}</span>
+            <span className="text-zinc-200 font-mono text-[12px] break-all">{to}</span>
           ) : (
-            <span className="text-red-700 bg-red-50 border border-red-200 text-[11px] font-medium px-2 py-0.5 rounded">
+            <span className="text-red-300 bg-red-500/10 border border-red-500/25 text-[11px] font-medium px-2 py-0.5 rounded">
               Left blank (verify recipient email first)
             </span>
           )}
         </div>
         <div className="px-4 py-2 flex items-center gap-3">
-          <span className="text-zinc-400 w-14 shrink-0 font-medium">Subject</span>
-          <span className="text-zinc-900 font-medium truncate">{subject}</span>
+          <span className="text-zinc-500 w-14 shrink-0">Subject</span>
+          <span className="text-zinc-200 font-medium truncate">{subject}</span>
         </div>
       </div>
 
-      {/* Draft Body */}
-      <div className="px-4 py-3.5 text-[13px] leading-relaxed text-zinc-800 whitespace-pre-wrap bg-white">
+      {/* Body */}
+      <div className="px-4 py-3.5 text-[13px] leading-relaxed text-zinc-300 whitespace-pre-wrap">
         {renderHighlightedBody(body)}
       </div>
     </div>

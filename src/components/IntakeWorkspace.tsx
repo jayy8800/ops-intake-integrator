@@ -33,21 +33,21 @@ function statusMeta(status: string) {
   if (status === "READY_TO_SYNC") {
     return {
       label: "Verified",
-      badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      dot: "bg-emerald-500",
+      badge: "bg-[#0E2920] text-emerald-300 border-[#1A4D3B]",
+      dot: "bg-emerald-400",
     };
   }
   if (status === "BLOCKED") {
     return {
-      label: "Stopped",
-      badge: "bg-red-50 text-red-700 border-red-200",
-      dot: "bg-red-500",
+      label: "Blocked",
+      badge: "bg-[#2B1317] text-red-300 border-[#5B2129]",
+      dot: "bg-red-400",
     };
   }
   return {
     label: "Needs Check",
-    badge: "bg-amber-50 text-amber-800 border-amber-200",
-    dot: "bg-amber-500",
+    badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    dot: "bg-amber-400",
   };
 }
 
@@ -62,13 +62,13 @@ function humanSyncEvent(ev: { target: string; status: string; detail: string }) 
   if (ev.target === "google_sheets") {
     if (ev.status === "SUCCESS") return "Added verified row to Google Sheets";
     if (ev.status === "SKIPPED_BLOCKED") return "Stopped Google Sheets write (unverified claim caught)";
-    if (ev.status === "SKIPPED_ALREADY_SYNCED") return "Already logged in Google Sheets (no duplicate added)";
+    if (ev.status === "SKIPPED_ALREADY_SYNCED") return "Already logged in Google Sheets (duplicate prevented)";
     if (ev.status === "DRY_RUN") return "Simulated Google Sheets write (dry-run mode)";
     return "Google Sheets sync failed";
   }
   if (ev.target === "gmail_draft") {
     if (ev.status === "SUCCESS") return "Saved reply draft in Gmail";
-    if (ev.status === "SKIPPED_ALREADY_SYNCED") return "Gmail draft already saved (no duplicate created)";
+    if (ev.status === "SKIPPED_ALREADY_SYNCED") return "Gmail draft already saved (duplicate prevented)";
     if (ev.status === "DRY_RUN") return "Simulated Gmail draft (dry-run mode)";
     return "Gmail draft creation failed";
   }
@@ -90,9 +90,9 @@ function formatShortTime(iso: string): string {
 }
 
 function sampleDotColor(idx: number): string {
-  if (idx === 0) return "bg-emerald-500";
-  if (idx === 1) return "bg-red-500";
-  return "bg-amber-500";
+  if (idx === 0) return "bg-emerald-400";
+  if (idx === 1) return "bg-red-400";
+  return "bg-amber-400";
 }
 
 export default function IntakeWorkspace({
@@ -142,7 +142,7 @@ export default function IntakeWorkspace({
 
   const [webhookKeys, setWebhookKeys] = useState<WebhookKeyRecord[]>([]);
   const [serviceRoleConfigured, setServiceRoleConfigured] = useState<boolean>(false);
-  const [newKeyLabel, setNewKeyLabel] = useState("Website Form / Zapier Inbound");
+  const [newKeyLabel, setNewKeyLabel] = useState("Agency Inquiry Form / Tally");
   const [creatingKey, setCreatingKey] = useState(false);
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
@@ -426,18 +426,17 @@ export default function IntakeWorkspace({
 
   const userInitials = (userEmail || workspace?.name || "OP").slice(0, 2).toUpperCase();
 
-  // Compute checked field rows for the selected run
   const selectedFieldRows = useMemo(() => {
     if (!selectedRun) return [];
     const ex = selectedRun.extracted_json;
     const flags = selectedRun.verification_flags;
 
     const rows = [
-      { label: "Company / Brand", value: ex.companyName, field: "companyName", mono: false },
+      { label: "Brand / Company", value: ex.companyName, field: "companyName", mono: false },
       { label: "Contact", value: ex.senderName, field: "senderName", mono: false },
       { label: "Reply Email", value: ex.senderEmail, field: "senderEmail", mono: true },
-      { label: "Budget / Rate", value: ex.budgetAmount, field: "budgetAmount", mono: true },
-      { label: "Deadline", value: ex.deadlineDate, field: "deadlineDate", mono: false },
+      { label: "Gross Offer", value: ex.budgetAmount, field: "budgetAmount", mono: true },
+      { label: "Target Date", value: ex.deadlineDate, field: "deadlineDate", mono: true },
       {
         label: "Request Type",
         value: ex.requestType ? ex.requestType.replace(/_/g, " ") : null,
@@ -461,44 +460,46 @@ export default function IntakeWorkspace({
   const flaggedFieldCount = selectedFieldRows.filter((r) => r.status === "flagged").length;
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col lg:flex-row bg-white text-zinc-950 lg:overflow-hidden">
-      {/* 1. Slim Dark Left Rail (Desktop) / Compact Top Nav (Mobile) */}
-      <aside className="bg-[#111318] text-zinc-300 flex lg:flex-col items-center justify-between px-4 py-3 lg:py-4 lg:px-0 lg:w-14 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800">
+    <div className="min-h-screen lg:h-screen flex flex-col lg:flex-row bg-[#050608] text-zinc-100 lg:overflow-hidden">
+      {/* 1. Slim Obsidian Left Rail */}
+      <aside className="bg-[#090B0F] text-zinc-400 flex lg:flex-col items-center justify-between px-4 py-3 lg:py-4 lg:px-0 lg:w-14 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08]">
         <div className="flex lg:flex-col items-center gap-3 lg:gap-4">
           <Link
             href="/"
             title="Public Demo"
-            className="w-8 h-8 rounded-md bg-white text-[#111318] font-mono text-xs font-bold flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-full bg-[#1F242D] border border-white/20 flex items-center justify-center shrink-0"
           >
-            OI
+            <svg className="w-3.5 h-3.5 text-zinc-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+              <path d="M6.5 14.5 14.5 6.5M9 17.5 17.5 9M5 10.5 10.5 5" strokeLinecap="round" />
+            </svg>
           </Link>
 
           <nav className="flex lg:flex-col items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveView("inbox")}
-              title="Incoming Requests"
-              className={`h-9 px-2.5 lg:px-0 lg:w-9 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              title="Incoming Deals"
+              className={`h-9 px-2.5 lg:px-0 lg:w-9 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 activeView === "inbox"
-                  ? "bg-zinc-800 text-white border border-zinc-700"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
+                  ? "bg-[#181C24] text-white border border-white/[0.14]"
+                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
               }`}
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M22 12h-6l-2 3h-4l-2-3H2" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span className="lg:hidden">Inbox</span>
+              <span className="lg:hidden">Deals</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveView("new")}
-              title="Test Email or Upload PDF"
-              className={`h-9 px-2.5 lg:px-0 lg:w-9 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              title="New Deal or PDF"
+              className={`h-9 px-2.5 lg:px-0 lg:w-9 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 activeView === "new"
-                  ? "bg-zinc-800 text-white border border-zinc-700"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
+                  ? "bg-[#181C24] text-white border border-white/[0.14]"
+                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
               }`}
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -511,10 +512,10 @@ export default function IntakeWorkspace({
               type="button"
               onClick={() => setActiveView("connections")}
               title="Connections & Webhooks"
-              className={`h-9 px-2.5 lg:px-0 lg:w-9 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              className={`h-9 px-2.5 lg:px-0 lg:w-9 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 activeView === "connections"
-                  ? "bg-zinc-800 text-white border border-zinc-700"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
+                  ? "bg-[#181C24] text-white border border-white/[0.14]"
+                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
               }`}
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -532,7 +533,7 @@ export default function IntakeWorkspace({
               <button
                 type="submit"
                 title={`Sign out (${userEmail})`}
-                className="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-semibold text-zinc-200 flex items-center justify-center cursor-pointer transition"
+                className="w-8 h-8 rounded-full bg-[#181C24] hover:bg-[#222834] border border-white/[0.14] text-[11px] font-semibold text-zinc-200 flex items-center justify-center cursor-pointer transition"
               >
                 {userInitials}
               </button>
@@ -541,28 +542,27 @@ export default function IntakeWorkspace({
         </div>
       </aside>
 
-      {/* 2. VIEW: INBOX TRIAGE (DEFAULT 3-PANE WORKSPACE) */}
+      {/* 2. VIEW: INCOMING DEALS TRIAGE (DEFAULT 3-PANE OBSIDIAN WORKSPACE) */}
       {activeView === "inbox" && (
         <div className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0">
-          {/* Middle Column: Incoming Queue */}
-          <section className="w-full lg:w-[344px] shrink-0 bg-[#FAFAFB] border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col min-h-0">
-            {/* Queue Header */}
-            <div className="px-4 pt-4 pb-3 space-y-2.5 border-b border-zinc-200">
+          {/* Middle Column: Incoming Deals Queue */}
+          <section className="w-full lg:w-[340px] shrink-0 bg-[#0B0D12] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col min-h-0">
+            <div className="px-4 pt-4 pb-3 space-y-2.5 border-b border-white/[0.07]">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-[15px] font-semibold text-zinc-950 tracking-tight">
-                    Incoming Requests
+                  <h1 className="text-sm font-semibold text-zinc-100 tracking-tight">
+                    Incoming Deals
                   </h1>
-                  <span className="font-mono text-[11px] font-medium bg-zinc-200/80 text-zinc-700 px-1.5 py-0.5 rounded">
+                  <span className="font-mono text-[11px] bg-white/[0.06] text-zinc-400 px-1.5 py-0.5 rounded">
                     {counts.total}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveView("new")}
-                  className="bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-medium px-2.5 py-1.5 rounded-md transition cursor-pointer"
+                  className="bg-white hover:bg-zinc-200 text-[#050608] text-xs font-semibold px-2.5 py-1 rounded-md transition cursor-pointer"
                 >
-                  + New Intake
+                  + New Deal
                 </button>
               </div>
 
@@ -571,7 +571,7 @@ export default function IntakeWorkspace({
                 {(
                   [
                     { key: "ALL", label: `All ${counts.total}` },
-                    { key: "BLOCKED", label: `Stopped ${counts.blocked}` },
+                    { key: "BLOCKED", label: `Blocked ${counts.blocked}` },
                     { key: "READY_TO_SYNC", label: `Verified ${counts.ready}` },
                     { key: "NEEDS_HUMAN_CHECK", label: `Check ${counts.check}` },
                   ] as const
@@ -580,10 +580,10 @@ export default function IntakeWorkspace({
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusFilter(tab.key)}
-                    className={`text-xs px-2.5 py-1 rounded-md whitespace-nowrap transition cursor-pointer ${
+                    className={`text-[11px] px-2.5 py-1 rounded-md whitespace-nowrap transition cursor-pointer ${
                       statusFilter === tab.key
-                        ? "bg-white text-zinc-950 font-semibold border border-zinc-300 shadow-2xs"
-                        : "text-zinc-500 hover:text-zinc-900 font-medium"
+                        ? "bg-[#181C24] text-white font-medium border border-white/[0.14]"
+                        : "text-zinc-500 hover:text-zinc-200"
                     }`}
                   >
                     {tab.label}
@@ -591,18 +591,18 @@ export default function IntakeWorkspace({
                 ))}
               </div>
 
-              {/* Compact Gmail Live Scan Bar */}
+              {/* Live Gmail Label Scan Bar */}
               {supabaseConfigured && googleLiveReady && (
-                <div className="flex items-center justify-between gap-2 bg-white border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-zinc-700 font-medium truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <div className="flex items-center justify-between gap-2 bg-[#11141B] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-zinc-300 font-medium truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                     Gmail: {gmailIntakeLabel}
                   </span>
                   <button
                     type="button"
                     disabled={scanningInbox}
                     onClick={handleScanLiveInbox}
-                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50 shrink-0 cursor-pointer"
+                    className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 disabled:opacity-50 shrink-0 cursor-pointer"
                   >
                     {scanningInbox ? "Checking..." : "Check now"}
                   </button>
@@ -611,17 +611,20 @@ export default function IntakeWorkspace({
             </div>
 
             {/* Queue List */}
-            <div className="flex-1 overflow-y-auto divide-y divide-zinc-200/80">
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
               {filteredRuns.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-400">
-                  No requests in this view yet.
+                <div className="p-8 text-center text-xs text-zinc-500">
+                  No deals match this filter.
                 </div>
               ) : (
                 filteredRuns.map((r) => {
                   const isSelected = selectedRun?.id === r.id;
                   const meta = statusMeta(r.status);
                   const budget = r.extracted_json.budgetAmount;
-                  const company = r.extracted_json.companyName || r.extracted_json.senderName || "Inbound Request";
+                  const company =
+                    r.extracted_json.companyName ||
+                    r.extracted_json.senderName ||
+                    "Inbound Deal";
                   return (
                     <button
                       key={r.id}
@@ -631,22 +634,21 @@ export default function IntakeWorkspace({
                         setSyncNotice("");
                         setError("");
                       }}
-                      className={`w-full text-left px-4 py-3.5 transition cursor-pointer relative ${
-                        isSelected ? "bg-white" : "bg-[#FAFAFB] hover:bg-zinc-100/70"
+                      className={`w-full text-left px-3 py-3 rounded-xl border transition cursor-pointer ${
+                        isSelected
+                          ? "bg-[#151922] border-white/[0.14]"
+                          : "bg-transparent border-transparent hover:bg-white/[0.03]"
                       }`}
                     >
-                      {isSelected && (
-                        <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-zinc-950" />
-                      )}
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-[13px] truncate ${
-                            isSelected ? "font-semibold text-zinc-950" : "font-medium text-zinc-900"
+                            isSelected ? "font-semibold text-white" : "font-medium text-zinc-200"
                           }`}
                         >
                           {company}
                         </span>
-                        <span className="font-mono text-[11px] text-zinc-400 shrink-0">
+                        <span className="font-mono text-[10px] text-zinc-500 shrink-0">
                           {formatShortTime(r.created_at)}
                         </span>
                       </div>
@@ -658,12 +660,12 @@ export default function IntakeWorkspace({
                       <div className="flex items-center justify-between gap-2 mt-2">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${meta.badge}`}
+                            className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded border ${meta.badge}`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
                             {meta.label}
                           </span>
-                          <span className="text-[11px] text-zinc-400">
+                          <span className="text-[10px] text-zinc-500">
                             {channelLabel(r.source_channel)}
                           </span>
                         </div>
@@ -671,56 +673,50 @@ export default function IntakeWorkspace({
                         {budget && (
                           <span
                             className={`font-mono text-xs font-medium ${
-                              r.status === "BLOCKED" ? "text-red-600" : "text-zinc-900"
+                              r.status === "BLOCKED" ? "text-red-400" : "text-zinc-200"
                             }`}
                           >
                             {budget}
                           </span>
                         )}
                       </div>
-
-                      {r.status === "BLOCKED" && isSelected && (
-                        <p className="text-[11px] text-red-700 mt-1.5">
-                          Stopped before Sheets: unverified detail caught
-                        </p>
-                      )}
                     </button>
                   );
                 })
               )}
             </div>
 
-            {/* Subtle Footer Summary */}
-            <div className="px-4 py-2.5 bg-zinc-100/80 border-t border-zinc-200 flex items-center justify-between text-[11px] text-zinc-500">
+            {/* Footer Summary */}
+            <div className="px-4 py-2.5 bg-[#090B0F] border-t border-white/[0.07] flex items-center justify-between text-[11px] text-zinc-500">
               <span>
-                {counts.synced} of {counts.total} logged to Sheets
+                {counts.synced} of {counts.total} synced to Sheets
               </span>
               <button
                 type="button"
                 onClick={() => refreshRuns()}
-                className="font-medium text-zinc-700 hover:text-zinc-950 cursor-pointer"
+                className="font-medium text-zinc-300 hover:text-white cursor-pointer"
               >
                 Refresh
               </button>
             </div>
           </section>
 
-          {/* Right Column: Review Canvas */}
-          <main className="flex-1 bg-white flex flex-col min-h-0 min-w-0">
+          {/* Right Column: Verification Inspector & Staged Draft */}
+          <main className="flex-1 bg-[#0D0F13] flex flex-col min-h-0 min-w-0">
             {/* Top Action Bar */}
-            <header className="h-14 px-6 border-b border-zinc-200 flex items-center justify-between gap-4 shrink-0">
+            <header className="h-14 px-6 border-b border-white/[0.08] flex items-center justify-between gap-4 shrink-0 bg-[#0B0D12]/90">
               <div className="flex items-center gap-2.5 min-w-0 text-xs">
                 <span className="text-zinc-500 font-medium truncate hidden sm:inline">
                   {workspace ? workspace.name : "Workspace"}
                 </span>
                 {selectedRun && (
                   <>
-                    <span className="text-zinc-300 hidden sm:inline">/</span>
-                    <span className="font-semibold text-zinc-950 truncate">
-                      {selectedRun.extracted_json.companyName || selectedRun.subject || "Request"}
+                    <span className="text-zinc-700 hidden sm:inline">/</span>
+                    <span className="font-semibold text-zinc-100 truncate">
+                      {selectedRun.extracted_json.companyName || selectedRun.subject || "Deal"}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border shrink-0 ${
+                      className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded border shrink-0 ${
                         statusMeta(selectedRun.status).badge
                       }`}
                     >
@@ -739,7 +735,7 @@ export default function IntakeWorkspace({
                 <button
                   type="button"
                   onClick={() => setActiveView("new")}
-                  className="bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-300 text-xs font-medium px-3 py-1.5 rounded-md transition cursor-pointer"
+                  className="bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.10] text-xs font-medium px-3 py-1.5 rounded-md transition cursor-pointer"
                 >
                   Upload PDF
                 </button>
@@ -748,7 +744,7 @@ export default function IntakeWorkspace({
                     type="button"
                     disabled={syncingRunId === selectedRun.id}
                     onClick={() => handleSyncRun(selectedRun.id)}
-                    className="bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-medium px-3 py-1.5 rounded-md transition cursor-pointer"
+                    className="obsidian-btn-metallic disabled:opacity-50 text-zinc-100 text-xs font-medium px-3.5 py-1.5 rounded-md transition cursor-pointer"
                   >
                     {syncingRunId === selectedRun.id
                       ? "Syncing..."
@@ -764,14 +760,13 @@ export default function IntakeWorkspace({
 
             {/* Scrollable Detail Content */}
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-              {/* Notifications */}
               {inboxNotice && (
-                <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-2.5 flex items-center justify-between gap-2">
+                <div className="text-xs text-emerald-200 bg-[#0E2920] border border-[#1A4D3B] rounded-lg px-4 py-2.5 flex items-center justify-between gap-2">
                   <span>{inboxNotice}</span>
                   <button
                     type="button"
                     onClick={() => setInboxNotice("")}
-                    className="text-emerald-700 hover:text-emerald-950 font-medium cursor-pointer"
+                    className="text-emerald-300 hover:text-white font-medium cursor-pointer"
                   >
                     Dismiss
                   </button>
@@ -779,97 +774,95 @@ export default function IntakeWorkspace({
               )}
 
               {syncNotice && (
-                <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-2.5">
+                <div className="text-xs text-emerald-200 bg-[#0E2920] border border-[#1A4D3B] rounded-lg px-4 py-2.5">
                   {syncNotice}
                 </div>
               )}
 
               {error && (
-                <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
+                <div className="text-xs text-red-200 bg-[#2A1215] border border-[#6B242C] rounded-lg px-4 py-2.5">
                   {error}
                 </div>
               )}
 
               {!selectedRun ? (
-                <div className="border border-dashed border-zinc-200 rounded-lg p-12 text-center space-y-2">
-                  <p className="text-sm font-semibold text-zinc-900">No requests selected</p>
+                <div className="border border-dashed border-white/[0.12] rounded-xl p-12 text-center space-y-2">
+                  <p className="text-sm font-semibold text-zinc-200">No deals selected</p>
                   <p className="text-xs text-zinc-500">
-                    Click <strong>+ New Intake</strong> to test an email or upload a PDF quote, or click{" "}
+                    Click <strong>+ New Deal</strong> to test an email or PDF, or click{" "}
                     <strong>Check now</strong> on your Gmail label.
                   </p>
                 </div>
               ) : (
                 <>
-                  {/* Plain-English Guardrail Banner for Blocked / Needs Check */}
                   {selectedRun.status === "BLOCKED" && (
-                    <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 flex flex-wrap items-start justify-between gap-3">
+                    <div className="rounded-xl bg-[#2A1215] border border-[#6B242C] px-4 py-3 flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1 max-w-2xl">
-                        <p className="text-[13px] font-semibold text-red-900">
-                          Stopped before writing to Google Sheets
+                        <p className="text-[13px] font-semibold text-red-200">
+                          Blocked before writing to Google Sheets
                         </p>
-                        <p className="text-xs text-red-800 leading-relaxed">
+                        <p className="text-xs text-red-300/90 leading-relaxed">
                           {selectedRun.verification_flags[0]?.message ||
-                            "An extracted number or claim did not match the original message."}{" "}
-                          Your Google Sheet was left untouched, and a safe reply draft was prepared
-                          for your review.
+                            "An extracted number or claim did not match the original email."}{" "}
+                          Your Sheet stayed clean, and a safe reply draft was staged for review.
                         </p>
                       </div>
-                      <span className="font-mono text-[11px] font-medium bg-white text-red-700 border border-red-200 px-2 py-0.5 rounded shrink-0">
+                      <span className="font-mono text-[10px] bg-red-500/20 text-red-200 border border-red-400/30 px-2 py-0.5 rounded shrink-0">
                         Sheets Skipped
                       </span>
                     </div>
                   )}
 
                   {selectedRun.status === "NEEDS_HUMAN_CHECK" && (
-                    <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1 max-w-2xl">
-                        <p className="text-[13px] font-semibold text-amber-950">
-                          Missing info flagged for human check
-                        </p>
-                        <p className="text-xs text-amber-900 leading-relaxed">
-                          {selectedRun.verification_flags[0]?.message ||
-                            "One or more key details were not stated in the original message."}{" "}
-                          Review the blanks highlighted in the draft below before sending.
-                        </p>
-                      </div>
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 space-y-1">
+                      <p className="text-[13px] font-semibold text-amber-200">
+                        Missing details flagged for manager check
+                      </p>
+                      <p className="text-xs text-amber-300/90 leading-relaxed">
+                        {selectedRun.verification_flags[0]?.message ||
+                          "One or more fields were not stated in the original message."}{" "}
+                        Fill in the amber blanks in the draft below before sending.
+                      </p>
                     </div>
                   )}
 
                   {selectedRun.last_sync_error && (
-                    <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-800">
+                    <div className="rounded-xl bg-[#2A1215] border border-[#6B242C] px-4 py-2.5 text-xs text-red-200">
                       <strong>Last sync issue:</strong> {selectedRun.last_sync_error}
                     </div>
                   )}
 
-                  {/* Subject + Sync Destination Pills */}
+                  {/* Deal Header + Sync Pills */}
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1 min-w-0">
-                      <h2 className="text-lg font-semibold text-zinc-950 tracking-tight">
+                      <h2 className="text-lg font-semibold text-zinc-100 tracking-tight">
                         {selectedRun.subject || "(No subject)"}
                       </h2>
                       <p className="text-xs text-zinc-500">
                         From{" "}
-                        <span className="font-mono text-zinc-700">
-                          {selectedRun.extracted_json.senderEmail || selectedRun.sender_hint || "Unknown sender"}
+                        <span className="font-mono text-zinc-300">
+                          {selectedRun.extracted_json.senderEmail ||
+                            selectedRun.sender_hint ||
+                            "Unknown sender"}
                         </span>
                         {" · "}
-                        Received {selectedRun.created_at.slice(0, 16).replace("T", " ")} UTC
-                        {selectedRun.source_filename ? ` · File: ${selectedRun.source_filename}` : ""}
+                        {selectedRun.created_at.slice(0, 16).replace("T", " ")} UTC
+                        {selectedRun.source_filename ? ` · ${selectedRun.source_filename}` : ""}
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       {selectedRun.status === "BLOCKED" ? (
-                        <span className="font-mono bg-red-50 text-red-700 border border-red-200 px-2.5 py-1 rounded">
-                          Google Sheet: Skipped
+                        <span className="font-mono bg-[#2B1317] text-red-300 border border-[#5B2129] px-2.5 py-1 rounded-md">
+                          Sheet: Skipped
                         </span>
                       ) : selectedRun.sheet_row_range ? (
-                        <span className="font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded">
+                        <span className="font-mono bg-[#0E2920] text-emerald-300 border border-[#1A4D3B] px-2.5 py-1 rounded-md">
                           Sheet: {selectedRun.sheet_row_range}
                         </span>
                       ) : (
-                        <span className="font-mono bg-zinc-100 text-zinc-600 border border-zinc-200 px-2.5 py-1 rounded">
-                          Sheet: Not logged yet
+                        <span className="font-mono bg-white/[0.04] text-zinc-400 border border-white/[0.09] px-2.5 py-1 rounded-md">
+                          Sheet: Pending
                         </span>
                       )}
 
@@ -878,65 +871,59 @@ export default function IntakeWorkspace({
                           href="https://mail.google.com/mail/u/0/#drafts"
                           target="_blank"
                           rel="noreferrer"
-                          className="font-mono bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded transition"
+                          className="font-mono bg-[#0E2920] hover:bg-[#14392C] text-emerald-300 border border-[#1A4D3B] px-2.5 py-1 rounded-md transition"
                         >
                           Gmail Draft Saved ↗
                         </a>
                       ) : (
-                        <span className="font-mono bg-zinc-100 text-zinc-600 border border-zinc-200 px-2.5 py-1 rounded">
-                          Draft: Pending sync
+                        <span className="font-mono bg-white/[0.04] text-zinc-400 border border-white/[0.09] px-2.5 py-1 rounded-md">
+                          Draft: Pending
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Two-Column Evidence Comparison: Original Message vs Checked Details */}
+                  {/* Two-Column Ground Truth vs Checked Signals */}
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
-                    {/* Left: Original Message */}
-                    <div className="rounded-lg border border-zinc-200 bg-[#FAFAFB] flex flex-col overflow-hidden">
-                      <div className="px-4 py-2.5 bg-zinc-100/80 border-b border-zinc-200 flex items-center justify-between text-[11px]">
-                        <span className="font-mono font-semibold text-zinc-600 uppercase tracking-wide">
-                          Original Message
-                        </span>
-                        <span className="font-mono text-zinc-500">
-                          {channelLabel(selectedRun.source_channel)}
-                        </span>
+                    <div className="rounded-xl border border-white/[0.09] bg-[#101319] flex flex-col overflow-hidden">
+                      <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.07] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                        <span>Original Message</span>
+                        <span>{channelLabel(selectedRun.source_channel)}</span>
                       </div>
-                      <pre className="p-4 whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800 flex-1 max-h-72 overflow-y-auto">
+                      <pre className="p-4 whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-300 flex-1 max-h-72 overflow-y-auto">
                         {selectedRun.raw_text}
                       </pre>
                     </div>
 
-                    {/* Right: Row-by-Row Verification Check */}
-                    <div className="rounded-lg border border-zinc-200 bg-white flex flex-col overflow-hidden">
-                      <div className="px-4 py-2.5 bg-zinc-100/80 border-b border-zinc-200 flex items-center justify-between text-[11px]">
-                        <span className="font-mono font-semibold text-zinc-600 uppercase tracking-wide">
+                    <div className="rounded-xl border border-white/[0.09] bg-[#101319] flex flex-col overflow-hidden">
+                      <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.07] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                        <span>
                           Checked Against Original ({matchedFieldCount}/{selectedFieldRows.length})
                         </span>
-                        <span className="text-zinc-500">
+                        <span className={flaggedFieldCount > 0 ? "text-red-400" : "text-emerald-400"}>
                           {flaggedFieldCount > 0 ? `${flaggedFieldCount} flagged` : "All matched"}
                         </span>
                       </div>
 
-                      <div className="divide-y divide-zinc-200/80 flex-1">
+                      <div className="divide-y divide-white/[0.06] flex-1">
                         {selectedFieldRows.map((row) => (
                           <div
                             key={row.label}
                             className={`px-4 py-2.5 flex items-center justify-between gap-3 ${
-                              row.status === "flagged" ? "bg-red-50/70" : "bg-white"
+                              row.status === "flagged" ? "bg-[#2A1215]/70" : ""
                             }`}
                           >
                             <div className="min-w-0">
-                              <span className="block text-[11px] text-zinc-500">{row.label}</span>
+                              <span className="block text-[10px] text-zinc-500">{row.label}</span>
                               <span
                                 className={`block text-[13px] truncate ${
                                   row.mono ? "font-mono" : ""
                                 } ${
                                   row.status === "flagged"
-                                    ? "font-semibold text-red-700"
+                                    ? "font-semibold text-red-300"
                                     : row.value
-                                      ? "font-medium text-zinc-950"
-                                      : "text-zinc-400"
+                                      ? "font-medium text-zinc-100"
+                                      : "text-zinc-600"
                                 }`}
                               >
                                 {row.value || "Not stated in message"}
@@ -944,12 +931,12 @@ export default function IntakeWorkspace({
                             </div>
 
                             <span
-                              className={`font-mono text-[11px] font-medium px-2 py-0.5 rounded border shrink-0 ${
+                              className={`font-mono text-[10px] font-medium px-2 py-0.5 rounded border shrink-0 ${
                                 row.status === "flagged"
-                                  ? "bg-red-100 text-red-800 border-red-200"
+                                  ? "bg-[#2B1317] text-red-300 border-[#5B2129]"
                                   : row.status === "matched"
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-zinc-100 text-zinc-500 border-zinc-200"
+                                    ? "bg-[#0E2920] text-emerald-300 border-[#1A4D3B]"
+                                    : "bg-white/[0.04] text-zinc-500 border-white/[0.08]"
                               }`}
                             >
                               {row.status === "flagged"
@@ -964,7 +951,7 @@ export default function IntakeWorkspace({
                     </div>
                   </div>
 
-                  {/* Staged Gmail Reply Draft */}
+                  {/* Staged Gmail Draft */}
                   <DraftPreviewCard
                     to={
                       selectedRun.verification_flags.some((f) => f.field === "senderEmail")
@@ -978,22 +965,22 @@ export default function IntakeWorkspace({
                   />
 
                   {/* Plain-English Activity History + Collapsible Technical Details */}
-                  <div className="rounded-lg border border-zinc-200 bg-white overflow-hidden">
-                    <div className="px-4 py-2.5 bg-zinc-50 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-900">
+                  <div className="rounded-xl border border-white/[0.09] bg-[#101319] overflow-hidden">
+                    <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-200">
                         Activity History ({sortedSyncEvents.length})
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowTechnical((v) => !v)}
-                        className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                        className="text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer"
                       >
                         {showTechnical ? "Hide technical details" : "Show technical details"}
                       </button>
                     </div>
 
                     {showTechnical && (
-                      <div className="px-4 py-2.5 bg-zinc-950 text-zinc-300 font-mono text-[11px] flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-zinc-800">
+                      <div className="px-4 py-2.5 bg-[#07090D] text-zinc-400 font-mono text-[11px] flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-white/[0.07]">
                         <span>idempotency_key: {selectedRun.idempotency_key.slice(0, 16)}</span>
                         <span>status: {selectedRun.status}</span>
                         <span>sync_state: {selectedRun.sync_state}</span>
@@ -1006,12 +993,11 @@ export default function IntakeWorkspace({
                     )}
 
                     {sortedSyncEvents.length === 0 ? (
-                      <p className="px-4 py-4 text-xs text-zinc-400">
-                        Not synced to Google yet. Click <strong>Sync to Sheet &amp; Gmail</strong>{" "}
-                        in the top right when ready.
+                      <p className="px-4 py-4 text-xs text-zinc-500">
+                        Not synced yet. Click <strong>Sync to Sheet &amp; Gmail</strong> above.
                       </p>
                     ) : (
-                      <div className="divide-y divide-zinc-100 max-h-56 overflow-y-auto">
+                      <div className="divide-y divide-white/[0.06] max-h-56 overflow-y-auto">
                         {sortedSyncEvents.map((ev) => (
                           <div
                             key={ev.id}
@@ -1021,13 +1007,13 @@ export default function IntakeWorkspace({
                               <span
                                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                   ev.status === "SUCCESS"
-                                    ? "bg-emerald-500"
+                                    ? "bg-emerald-400"
                                     : ev.status === "FAILED" || ev.status === "SKIPPED_BLOCKED"
-                                      ? "bg-red-500"
-                                      : "bg-zinc-400"
+                                      ? "bg-red-400"
+                                      : "bg-zinc-500"
                                 }`}
                               />
-                              <span className="text-zinc-800 font-medium">
+                              <span className="text-zinc-200 font-medium">
                                 {humanSyncEvent(ev)}
                               </span>
                               {showTechnical && (
@@ -1036,7 +1022,7 @@ export default function IntakeWorkspace({
                                 </span>
                               )}
                             </div>
-                            <span className="font-mono text-[11px] text-zinc-400 shrink-0">
+                            <span className="font-mono text-[10px] text-zinc-500 shrink-0">
                               {ev.created_at.slice(0, 16).replace("T", " ")} UTC
                             </span>
                           </div>
@@ -1051,22 +1037,22 @@ export default function IntakeWorkspace({
         </div>
       )}
 
-      {/* 3. VIEW: NEW INTAKE & PDF UPLOAD */}
+      {/* 3. VIEW: NEW DEAL & PDF UPLOAD */}
       {activeView === "new" && (
-        <main className="flex-1 bg-[#FAFAFB] overflow-y-auto">
+        <main className="flex-1 bg-[#0A0C10] overflow-y-auto">
           <div className="max-w-6xl mx-auto px-6 py-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-lg font-semibold text-zinc-950 tracking-tight">
-                  New Intake or PDF Quote
+                <h1 className="text-lg font-semibold text-zinc-100 tracking-tight">
+                  New Deal Check or PDF Brief
                 </h1>
                 <p className="text-xs text-zinc-500 mt-0.5">
-                  Paste an inquiry email or upload a PDF quote to check every fact against the
-                  original text.
+                  Paste an inbound brand email or upload a PDF brief to verify every term against
+                  the original text.
                 </p>
               </div>
 
-              <div className="inline-flex bg-zinc-200/70 p-0.5 rounded-lg gap-0.5">
+              <div className="inline-flex bg-[#12151C] border border-white/[0.08] p-0.5 rounded-lg gap-0.5">
                 {PLAYBOOK_LIST.map((pb) => (
                   <button
                     key={pb.id}
@@ -1074,8 +1060,8 @@ export default function IntakeWorkspace({
                     onClick={() => switchPlaybook(pb.id)}
                     className={`text-xs font-medium px-3 py-1.5 rounded-md transition cursor-pointer ${
                       playbook === pb.id
-                        ? "bg-white text-zinc-950 shadow-2xs"
-                        : "text-zinc-600 hover:text-zinc-950"
+                        ? "bg-[#1F242F] text-white"
+                        : "text-zinc-500 hover:text-zinc-200"
                     }`}
                   >
                     {pb.shortLabel}
@@ -1085,14 +1071,13 @@ export default function IntakeWorkspace({
             </div>
 
             {error && (
-              <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
+              <div className="text-xs text-red-200 bg-[#2A1215] border border-[#6B242C] rounded-lg px-4 py-2.5">
                 {error}
               </div>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Left Form */}
-              <section className="lg:col-span-6 bg-white border border-zinc-200 rounded-lg p-5 space-y-4">
+              <section className="lg:col-span-6 bg-[#101319] border border-white/[0.09] rounded-xl p-5 space-y-4">
                 <div className="flex flex-wrap gap-1.5">
                   {currentPlaybook.samples.map((s, idx) => (
                     <button
@@ -1101,8 +1086,8 @@ export default function IntakeWorkspace({
                       onClick={() => loadSample(idx)}
                       className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border transition cursor-pointer ${
                         activeSampleIdx === idx
-                          ? "bg-zinc-950 text-white border-zinc-950"
-                          : "bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-200"
+                          ? "bg-white text-[#050608] border-white"
+                          : "bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border-white/[0.09]"
                       }`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${sampleDotColor(idx)}`} />
@@ -1114,19 +1099,19 @@ export default function IntakeWorkspace({
                 <form onSubmit={handleRunVerification} className="space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-medium text-zinc-600">Source</label>
+                      <label className="block text-[11px] font-medium text-zinc-400">Source</label>
                       <select
                         value={sourceChannel}
                         onChange={(e) => setSourceChannel(e.target.value as SourceChannel)}
-                        className="w-full text-xs bg-zinc-50 focus:bg-white border border-zinc-200 rounded-md px-3 py-2"
+                        className="w-full text-xs bg-[#0B0D12] border border-white/[0.10] rounded-lg px-3 py-2 text-zinc-100"
                       >
                         <option value="email">Email</option>
                         <option value="web_form">Web Form</option>
-                        <option value="pdf_text">PDF Quote Text</option>
+                        <option value="pdf_text">PDF Brief Text</option>
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-medium text-zinc-600">
+                      <label className="block text-[11px] font-medium text-zinc-400">
                         Sender / Reply-To
                       </label>
                       <input
@@ -1137,14 +1122,14 @@ export default function IntakeWorkspace({
                           setCandidateOverride(undefined);
                           setActiveSampleIdx(null);
                         }}
-                        placeholder="Name <email@company.com>"
-                        className="w-full text-xs bg-zinc-50 focus:bg-white border border-zinc-200 rounded-md px-3 py-2"
+                        placeholder="Name <email@brand.com>"
+                        className="w-full text-xs bg-[#0B0D12] border border-white/[0.10] rounded-lg px-3 py-2 text-zinc-100"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-medium text-zinc-600">Subject</label>
+                    <label className="block text-[11px] font-medium text-zinc-400">Subject</label>
                     <input
                       type="text"
                       value={subject}
@@ -1153,12 +1138,12 @@ export default function IntakeWorkspace({
                         setCandidateOverride(undefined);
                         setActiveSampleIdx(null);
                       }}
-                      className="w-full text-xs bg-zinc-50 focus:bg-white border border-zinc-200 rounded-md px-3 py-2"
+                      className="w-full text-xs bg-[#0B0D12] border border-white/[0.10] rounded-lg px-3 py-2 text-zinc-100"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-medium text-zinc-600">
+                    <label className="block text-[11px] font-medium text-zinc-400">
                       Original Message
                     </label>
                     <textarea
@@ -1170,13 +1155,13 @@ export default function IntakeWorkspace({
                         setCandidateOverride(undefined);
                         setActiveSampleIdx(null);
                       }}
-                      className="w-full text-xs leading-relaxed bg-zinc-50 focus:bg-white border border-zinc-200 rounded-md px-3 py-2.5 font-mono"
+                      className="w-full text-xs leading-relaxed bg-[#0B0D12] border border-white/[0.10] rounded-lg px-3 py-2.5 font-mono text-zinc-200"
                     />
                   </div>
 
                   {candidateOverride && (
-                    <div className="text-xs bg-red-50 border border-red-200 text-red-900 rounded-md px-3 py-2">
-                      Test mode: Simulated wrong AI price ({candidateOverride.budgetAmount}) attached
+                    <div className="text-xs bg-[#2A1215] border border-[#6B242C] text-red-200 rounded-lg px-3 py-2">
+                      Test mode: Simulated wrong AI rate ({candidateOverride.budgetAmount}) attached
                       so you can watch the check stop it before Sheets.
                     </div>
                   )}
@@ -1184,47 +1169,46 @@ export default function IntakeWorkspace({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-medium py-2.5 rounded-md transition cursor-pointer"
+                    className="w-full bg-white hover:bg-zinc-200 disabled:opacity-50 text-[#050608] text-xs font-semibold py-2.5 rounded-lg transition cursor-pointer"
                   >
-                    {submitting ? "Checking against source..." : "Check & Save Request"}
+                    {submitting ? "Checking against source..." : "Verify & Save Deal"}
                   </button>
                 </form>
 
                 {/* PDF Upload */}
                 <form
                   onSubmit={handlePdfUpload}
-                  className="border-t border-zinc-200 pt-4 space-y-2.5"
+                  className="border-t border-white/[0.08] pt-4 space-y-2.5"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-zinc-900">Upload PDF Quote (max 5 MB)</span>
-                    <span className="text-[11px] text-zinc-400">Text-based PDFs</span>
+                    <span className="font-semibold text-zinc-200">Upload PDF Brief (max 5 MB)</span>
+                    <span className="text-[11px] text-zinc-500">Text-based PDFs</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 bg-zinc-50 border border-dashed border-zinc-300 rounded-md p-2.5">
+                  <div className="flex flex-wrap items-center gap-2 bg-[#0B0D12] border border-dashed border-white/[0.16] rounded-lg p-2.5">
                     <input
                       type="file"
                       accept="application/pdf,.pdf"
                       onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
-                      className="text-xs file:mr-3 file:py-1 file:px-2.5 file:rounded file:border file:border-zinc-300 file:text-xs file:font-medium file:bg-white flex-1 min-w-[180px]"
+                      className="text-xs text-zinc-400 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border file:border-white/[0.14] file:text-xs file:font-medium file:bg-[#181C24] file:text-zinc-200 flex-1 min-w-[180px]"
                     />
                     <button
                       type="submit"
                       disabled={pdfUploading || !pdfFile}
-                      className="bg-zinc-950 hover:bg-zinc-800 disabled:opacity-40 text-white text-xs font-medium px-3.5 py-1.5 rounded-md transition cursor-pointer"
+                      className="obsidian-btn-metallic disabled:opacity-40 text-zinc-100 text-xs font-medium px-3.5 py-1.5 rounded-md transition cursor-pointer"
                     >
-                      {pdfUploading ? "Reading PDF..." : "Check PDF"}
+                      {pdfUploading ? "Reading PDF..." : "Verify PDF"}
                     </button>
                   </div>
                 </form>
               </section>
 
-              {/* Right Result Preview */}
-              <section className="lg:col-span-6 bg-white border border-zinc-200 rounded-lg p-5 min-h-[440px] flex flex-col">
+              <section className="lg:col-span-6 bg-[#101319] border border-white/[0.09] rounded-xl p-5 min-h-[440px] flex flex-col">
                 {!latestResult ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 border border-dashed border-zinc-200 rounded-md bg-[#FAFAFB] space-y-1.5">
-                    <p className="text-sm font-semibold text-zinc-900">Ready to check an inquiry</p>
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 border border-dashed border-white/[0.10] rounded-lg bg-[#0B0D12] space-y-1.5">
+                    <p className="text-sm font-semibold text-zinc-200">Ready to check a deal</p>
                     <p className="text-xs text-zinc-500 max-w-xs leading-relaxed">
                       Submit a message or PDF on the left to inspect every checked field and preview
-                      the reply draft.
+                      the staged Gmail draft.
                     </p>
                   </div>
                 ) : (
@@ -1251,7 +1235,7 @@ export default function IntakeWorkspace({
                       </span>
                     </div>
 
-                    <div className="divide-y divide-zinc-200/80 border border-zinc-200 rounded-md overflow-hidden">
+                    <div className="divide-y divide-white/[0.06] border border-white/[0.08] rounded-lg overflow-hidden">
                       {[
                         { k: currentPlaybook.fieldLabels.company, v: latestResult.result.extracted.companyName, f: "companyName" },
                         { k: "Contact", v: latestResult.result.extracted.senderName, f: "senderName" },
@@ -1264,17 +1248,17 @@ export default function IntakeWorkspace({
                           <div
                             key={row.k}
                             className={`px-3.5 py-2 flex items-center justify-between gap-2 text-xs ${
-                              flagged ? "bg-red-50/70" : "bg-white"
+                              flagged ? "bg-[#2A1215]/70" : "bg-[#0B0D12]"
                             }`}
                           >
                             <span className="text-zinc-500">{row.k}</span>
                             <span
                               className={`font-medium truncate ${
                                 flagged
-                                  ? "text-red-700 font-semibold"
+                                  ? "text-red-300 font-semibold"
                                   : row.v
-                                    ? "text-zinc-950"
-                                    : "text-zinc-400"
+                                    ? "text-zinc-100"
+                                    : "text-zinc-600"
                               }`}
                             >
                               {row.v || "Not stated"}
@@ -1289,7 +1273,7 @@ export default function IntakeWorkspace({
                         {latestResult.result.flags.map((f, i) => (
                           <div
                             key={`${f.code}-${i}`}
-                            className="text-xs bg-red-50 border border-red-200 rounded-md px-3 py-2 text-red-900"
+                            className="text-xs bg-[#2A1215] border border-[#6B242C] rounded-lg px-3 py-2 text-red-200"
                           >
                             {f.message}
                           </div>
@@ -1309,7 +1293,7 @@ export default function IntakeWorkspace({
                           type="button"
                           disabled={syncingRunId === latestResult.runId}
                           onClick={() => handleSyncRun(latestResult.runId!)}
-                          className="bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-medium px-3.5 py-2 rounded-md cursor-pointer"
+                          className="bg-white hover:bg-zinc-200 disabled:opacity-50 text-[#050608] text-xs font-semibold px-3.5 py-2 rounded-md cursor-pointer"
                         >
                           {syncingRunId === latestResult.runId
                             ? "Syncing..."
@@ -1321,15 +1305,15 @@ export default function IntakeWorkspace({
                             setSelectedRunId(latestResult.runId!);
                             setActiveView("inbox");
                           }}
-                          className="bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 text-xs font-medium px-3.5 py-2 rounded-md cursor-pointer"
+                          className="obsidian-btn-metallic text-zinc-100 text-xs font-medium px-3.5 py-2 rounded-md cursor-pointer"
                         >
-                          Open in Inbox
+                          Open in Deals
                         </button>
                       </div>
                     )}
 
                     {syncNotice && (
-                      <div className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-md px-3 py-2">
+                      <div className="text-xs bg-[#0E2920] border border-[#1A4D3B] text-emerald-200 rounded-lg px-3 py-2">
                         {syncNotice}
                       </div>
                     )}
@@ -1343,85 +1327,85 @@ export default function IntakeWorkspace({
 
       {/* 4. VIEW: CONNECTIONS & WEBHOOK KEYS */}
       {activeView === "connections" && (
-        <main className="flex-1 bg-[#FAFAFB] overflow-y-auto">
+        <main className="flex-1 bg-[#0A0C10] overflow-y-auto">
           <div className="max-w-4xl mx-auto px-6 py-6 space-y-5">
             <div>
-              <h1 className="text-lg font-semibold text-zinc-950 tracking-tight">
+              <h1 className="text-lg font-semibold text-zinc-100 tracking-tight">
                 Connections &amp; Integrations
               </h1>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Where incoming requests come from and where verified rows and drafts are sent.
+                Where brand deal threads come from and where verified rows and drafts are staged.
               </p>
             </div>
 
             {error && (
-              <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
+              <div className="text-xs text-red-200 bg-[#2A1215] border border-[#6B242C] rounded-lg px-4 py-2.5">
                 {error}
               </div>
             )}
 
-            {/* Status Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-white border border-zinc-200 rounded-lg p-4 space-y-1">
+              <div className="bg-[#101319] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-900">Gmail &amp; Sheets</span>
+                  <span className="text-xs font-semibold text-zinc-100">Gmail &amp; Sheets</span>
                   <span
-                    className={`text-[11px] font-medium px-2 py-0.5 rounded border ${
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
                       googleLiveReady
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-zinc-100 text-zinc-600 border-zinc-200"
+                        ? "bg-[#0E2920] text-emerald-300 border-[#1A4D3B]"
+                        : "bg-white/[0.05] text-zinc-400 border-white/[0.09]"
                     }`}
                   >
                     {googleLiveReady ? "Connected" : "Dry-Run"}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500">
-                  Watches label <code className="font-mono text-zinc-700">{gmailIntakeLabel}</code>{" "}
+                <p className="text-xs text-zinc-400">
+                  Watches label <code className="font-mono text-zinc-200">{gmailIntakeLabel}</code>{" "}
                   and stages drafts only.
                 </p>
               </div>
 
-              <div className="bg-white border border-zinc-200 rounded-lg p-4 space-y-1">
+              <div className="bg-[#101319] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-900">Extraction Engine</span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200">
+                  <span className="text-xs font-semibold text-zinc-100">Extraction Engine</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-[#0E2920] text-emerald-300 border-[#1A4D3B]">
                     {geminiConfigured ? "Gemini Flash" : "Rule Engine"}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500">
-                  Every extracted figure is checked word-for-word against the original text.
+                <p className="text-xs text-zinc-400">
+                  Every extracted figure is checked word-for-word against the original email.
                 </p>
               </div>
 
-              <div className="bg-white border border-zinc-200 rounded-lg p-4 space-y-1">
+              <div className="bg-[#101319] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-900">Workspace Isolation</span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200">
-                    Private
+                  <span className="text-xs font-semibold text-zinc-100">Workspace Isolation</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-[#0E2920] text-emerald-300 border-[#1A4D3B]">
+                    Private RLS
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500">
-                  Signed in as <span className="font-mono text-zinc-700">{userEmail || "local"}</span>.
+                <p className="text-xs text-zinc-400 truncate">
+                  Signed in as <span className="font-mono text-zinc-200">{userEmail || "local"}</span>.
                 </p>
               </div>
             </div>
 
-            {/* Inbound Webhook Keys */}
             {supabaseConfigured && (
-              <section className="bg-white border border-zinc-200 rounded-lg p-5 space-y-4">
+              <section className="bg-[#101319] border border-white/[0.09] rounded-xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-zinc-950">Website Form &amp; Webhook Keys</h2>
+                    <h2 className="text-sm font-semibold text-zinc-100">
+                      Inbound Form &amp; Webhook Keys
+                    </h2>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Connect your website contact form, Tally, Typeform, or Zapier to{" "}
-                      <code className="font-mono text-zinc-700">POST /api/webhook/intake</code>.
+                      Connect Tally, Typeform, or website inquiry forms to{" "}
+                      <code className="font-mono text-zinc-300">POST /api/webhook/intake</code>.
                     </p>
                   </div>
                   <span
-                    className={`text-[11px] font-medium px-2 py-0.5 rounded border ${
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
                       serviceRoleConfigured
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-amber-50 text-amber-800 border-amber-200"
+                        ? "bg-[#0E2920] text-emerald-300 border-[#1A4D3B]"
+                        : "bg-amber-500/15 text-amber-300 border-amber-500/30"
                     }`}
                   >
                     {serviceRoleConfigured ? "Ready" : "Needs Server Key"}
@@ -1433,25 +1417,25 @@ export default function IntakeWorkspace({
                     type="text"
                     value={newKeyLabel}
                     onChange={(e) => setNewKeyLabel(e.target.value)}
-                    placeholder="Connection label (e.g. Website Quote Form)"
-                    className="flex-1 min-w-[220px] text-xs bg-zinc-50 focus:bg-white border border-zinc-200 rounded-md px-3 py-2"
+                    placeholder="Connection label"
+                    className="flex-1 min-w-[220px] text-xs bg-[#0B0D12] border border-white/[0.10] rounded-lg px-3 py-2 text-zinc-100"
                   />
                   <button
                     type="submit"
                     disabled={creatingKey}
-                    className="bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-medium px-3.5 py-2 rounded-md cursor-pointer"
+                    className="bg-white hover:bg-zinc-200 disabled:opacity-50 text-[#050608] text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer"
                   >
                     {creatingKey ? "Creating..." : "Create Key"}
                   </button>
                 </form>
 
                 {revealedSecret && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-md p-3.5 text-xs space-y-2">
-                    <p className="font-semibold text-amber-950">
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3.5 text-xs space-y-2">
+                    <p className="font-semibold text-amber-200">
                       Copy your key now (shown once for security):
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
-                      <code className="bg-white border border-amber-200 px-2.5 py-1.5 rounded font-mono text-[11px] break-all flex-1">
+                      <code className="bg-[#0B0D12] border border-amber-500/30 text-amber-100 px-2.5 py-1.5 rounded font-mono text-[11px] break-all flex-1">
                         {revealedSecret}
                       </code>
                       <button
@@ -1460,7 +1444,7 @@ export default function IntakeWorkspace({
                           void navigator.clipboard.writeText(revealedSecret);
                           setCopiedSecret(true);
                         }}
-                        className="bg-amber-900 hover:bg-amber-950 text-white text-xs font-medium px-3 py-1.5 rounded cursor-pointer"
+                        className="bg-amber-400 hover:bg-amber-300 text-[#050608] text-xs font-semibold px-3 py-1.5 rounded cursor-pointer"
                       >
                         {copiedSecret ? "Copied" : "Copy"}
                       </button>
@@ -1469,20 +1453,20 @@ export default function IntakeWorkspace({
                 )}
 
                 {webhookKeys.length === 0 ? (
-                  <p className="text-xs text-zinc-400">No webhook keys created yet.</p>
+                  <p className="text-xs text-zinc-500">No webhook keys created yet.</p>
                 ) : (
-                  <div className="divide-y divide-zinc-200/80 border border-zinc-200 rounded-md overflow-hidden">
+                  <div className="divide-y divide-white/[0.06] border border-white/[0.08] rounded-lg overflow-hidden">
                     {webhookKeys.map((k) => (
                       <div
                         key={k.id}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs bg-white"
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs bg-[#0B0D12]"
                       >
                         <div>
-                          <span className="font-semibold text-zinc-900">{k.label}</span>{" "}
+                          <span className="font-semibold text-zinc-100">{k.label}</span>{" "}
                           <code className="font-mono text-[11px] text-zinc-500 ml-1">
                             {k.key_prefix}...
                           </code>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                          <p className="text-[11px] text-zinc-500 mt-0.5">
                             Created {k.created_at.slice(0, 10)} ·{" "}
                             {k.last_used_at
                               ? `Last used ${k.last_used_at.slice(0, 16).replace("T", " ")} UTC`
@@ -1490,14 +1474,14 @@ export default function IntakeWorkspace({
                           </p>
                         </div>
                         {k.revoked_at ? (
-                          <span className="text-[11px] text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded">
+                          <span className="text-[10px] font-mono text-red-300 bg-[#2B1317] border border-[#5B2129] px-2 py-0.5 rounded">
                             Revoked
                           </span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handleRevokeWebhookKey(k.id)}
-                            className="text-[11px] font-medium text-red-700 hover:bg-red-50 border border-red-200 px-2.5 py-1 rounded cursor-pointer"
+                            className="text-[11px] font-medium text-red-300 hover:bg-[#2B1317] border border-[#5B2129] px-2.5 py-1 rounded cursor-pointer"
                           >
                             Revoke
                           </button>
